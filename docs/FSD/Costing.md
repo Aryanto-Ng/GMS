@@ -1,0 +1,198 @@
+# FSD — Costing FG
+
+| Atribut | Nilai |
+|---|---|
+| Modul | Costing |
+| Versi | 0.9 (Draft, menunggu persetujuan user) |
+| Tipe | Modul Baru (merge fitur Synapse PCMS) |
+| Penulis | System Analyst |
+| Fase | 1 |
+| Dependensi | Access Management, Master Data (FG, Routing, Size, Process) |
+| Dipakai oleh | Work Order dan Payroll Borongan (lewat tarif FG), Beranda, Notifikasi |
+| Sumber | `docs/FSD/PCMS-Feature-Inventory.md` (F07 s.d. F11, F14) |
+
+---
+
+## 1. Business Objective
+
+Upah borongan per proses dihitung dari **waktu standar**, bukan angka yang diketik langsung, dan setiap perubahannya **disetujui** sebelum berlaku.
+
+`Tarif = Rate per detik × Waktu standar (detik) × (1 + Adjustment% / 100)`
+
+Tarif yang disetujui menjadi **tarif resmi FG** dan dipakai Work Order serta Payroll seperti sekarang.
+
+### Pemetaan dari PCMS
+
+| PCMS | GMS |
+|---|---|
+| Part (dengan durasi) | Langkah routing FG (Process), waktu standar per size |
+| SKU | FG (1 SKU = 1 FG) |
+| Part Cost + BOM | Satu dokumen **Costing FG** berversi |
+| BOM cascade | Tidak diperlukan (biaya dan daftar proses ada di dokumen yang sama) |
+| Global Cost Change | Perubahan Biaya Massal |
+
+### Di Luar Scope
+- Biaya material, harga jual, margin, dan jasa vendor.
+- Mata uang selain Rupiah.
+- Tanggal berlaku di masa depan: tarif berlaku saat disetujui.
+- Approval bertingkat.
+- Impor CSV costing.
+- Override permission per user (PCMS F03).
+
+---
+
+## 2. Konsep Kunci
+
+### 2.1 Costing FG
+- Satu dokumen per FG per versi (versi 1, 2, 3, …). Kode otomatis `CST-{KodeFG}-v{n}`.
+- Berisi satu baris per **langkah routing bertipe Internal**, dengan Rate per detik, Adjustment %, dan waktu standar untuk **setiap Size Berlaku**.
+- Langkah bertipe Vendor tidak ikut.
+- **Total per size** = jumlah tarif seluruh baris pada size itu.
+
+### 2.2 Perhitungan
+- Waktu standar: detik, > 0, maksimal 2 desimal.
+- Rate per detik: Rupiah, > 0, maksimal 5 desimal.
+- Adjustment %: ≥ 0, bawaan 0, maksimal 2 desimal.
+- Tarif dihitung sistem, tidak diketik, dibulatkan ke 5 desimal (setengah ke atas menjauhi nol).
+- Contoh: rate Rp 5, jahit 120 detik, adjustment 0% = Rp 600. Pasang kerah 90 detik = Rp 450. Total per pcs = Rp 1.050.
+
+### 2.3 Status
+
+| Dari → Ke | Aksi | Permission | Catatan |
+|---|---|---|---|
+| (baru) → Draft | Buat | `Costing.Create` | |
+| Draft → PendingApproval | Submit | `Costing.Submit` | Semua sel wajib lengkap |
+| PendingApproval → Draft | Recall | `Costing.Submit` | Hanya oleh submitter |
+| PendingApproval → Active | Approve | `Costing.Approve` | Versi Active sebelumnya menjadi Superseded |
+| PendingApproval → Rejected | Reject | `Costing.Reject` | Alasan wajib |
+| Rejected → Draft | Revisi | `Costing.Edit` | |
+| Draft → Discarded | Buang | `Costing.Discard` | Permanen |
+
+Per FG hanya boleh ada **satu versi Active** dan **satu versi terbuka** (Draft, PendingApproval, atau Rejected).
+
+### 2.4 Perubahan Biaya Massal
+Menaikkan atau menurunkan **Rate per detik** sekian persen untuk banyak FG sekaligus. Status: `Draft → Applied` atau `Cancelled`. Apply hanya membuat Costing **Draft**; setiap draft tetap harus di-submit dan disetujui.
+
+---
+
+## 3. User Stories
+
+| ID | Sebagai | Saya ingin | Agar |
+|---|---|---|---|
+| US-CS-01 | Staf | mengisi waktu standar dan rate per proses untuk sebuah FG | tarif terhitung otomatis |
+| US-CS-02 | Staf | mengajukan costing untuk disetujui | tarif baru diperiksa sebelum berlaku |
+| US-CS-03 | Manajer | menyetujui atau menolak costing sambil melihat selisih dari versi aktif | upah yang berlaku terkendali |
+| US-CS-04 | Staf | melihat riwayat versi costing sebuah FG | dapat menelusuri perubahan tarif |
+| US-CS-05 | Staf | menaikkan rate banyak FG sekaligus | tidak mengubah satu per satu |
+| US-CS-06 | Staf | mengekspor costing ke Excel | dipakai untuk analisis |
+
+---
+
+## 4. Acceptance Criteria
+
+### 4.1 Penyusunan
+- **AC-CS-01** Costing baru hanya dapat dibuat untuk FG aktif yang memiliki Size Berlaku dan minimal 1 langkah Internal.
+- **AC-CS-02** Draft baru disalin dari versi Active (waktu, rate, adjustment). Bila belum ada versi Active, rate diisi dari rate bawaan Process dan waktu kosong.
+- **AC-CS-03** Grid Proses × Size untuk waktu standar, dengan aksi "Isi semua size dengan nilai ini" per baris. Tarif per sel dan total per size tampil langsung.
+- **AC-CS-04** Draft boleh belum lengkap saat disimpan. Submit ditolak bila ada sel kosong atau tidak valid, dengan daftar sel bermasalah.
+- **AC-CS-05** Hanya versi Draft yang dapat diedit.
+- **AC-CS-06** Bila routing atau Size Berlaku FG berubah, Draft disesuaikan saat dibuka (baris atau kolom ditambah kosong, atau dihapus) dengan pemberitahuan.
+
+### 4.2 Approval
+- **AC-CS-07** Approver **tidak boleh sama** dengan submitter. **Pengecualian: pengguna ber-role Administrator** boleh menyetujui atau menolak costing yang ia submit sendiri.
+- **AC-CS-08** Halaman approval menampilkan perbandingan per sel dan per total terhadap versi Active (nilai lama, nilai baru, selisih, persen).
+- **AC-CS-09** Approve ditolak bila susunan baris dan size tidak lagi cocok dengan routing dan Size Berlaku FG saat ini. Costing harus di-recall atau ditolak lalu diperbarui.
+- **AC-CS-10** Approve bersifat atomik: status berubah, versi lama menjadi Superseded, **tarif FG diperbarui** sesuai costing, audit log dan notifikasi tercatat.
+- **AC-CS-11** WO yang sudah dirilis tidak berubah. WO yang dirilis sesudahnya memakai tarif baru (snapshot, FSD Work Order AC-WO-10). Perhitungan Payroll tidak berubah caranya.
+- **AC-CS-12** Versi Active, Superseded, dan Discarded tidak dapat diubah. Tidak ada penghapusan.
+- **AC-CS-13** Dua pengguna memproses versi yang sama bersamaan: hanya satu yang berhasil.
+
+### 4.3 Perubahan Biaya Massal
+- **AC-CS-14** Pengguna memilih FG (filter: customer, jenis) dan proses, lalu mengisi persentase (lebih besar dari −100, bukan 0) dan alasan.
+- **AC-CS-15** Pratinjau menampilkan rate dan tarif lama serta baru, dan daftar FG yang **dilewati** beserta alasannya: belum punya versi Active, versi Active tanpa waktu standar (hasil migrasi), atau sudah punya versi terbuka.
+- **AC-CS-16** Apply membuat satu Costing Draft per FG terdampak, ditandai berasal dari perubahan massal. Atomik.
+- **AC-CS-17** Perubahan massal berstatus Draft dapat diedit atau dibatalkan. Status Applied dan Cancelled permanen.
+
+### 4.4 Daftar, Riwayat, dan Ekspor
+- **AC-CS-18** Daftar costing: pencarian FG, filter status, penanda FG tanpa versi Active.
+- **AC-CS-19** Riwayat per FG menampilkan semua versi beserta submitter, approver, waktu, dan alasan tolak.
+- **AC-CS-20** Ekspor Excel (ClosedXML) untuk daftar costing dan perubahan massal, mengikuti filter. Angka disimpan sebagai angka.
+
+### 4.5 Migrasi Data Awal
+- **AC-CS-21** Tarif FG yang sudah ada dibuat menjadi **versi 1 berstatus Active** berpenanda "Migrasi", tanpa waktu standar dan rate. Nilai tarif tidak berubah.
+- **AC-CS-22** Draft yang disalin dari versi migrasi wajib diisi waktu standarnya sebelum di-submit.
+
+---
+
+## 5. Permission
+
+| Resource | Action |
+|---|---|
+| Costing | View, Create, Edit, Submit, Approve, Reject, Discard, Export |
+| Costing.GlobalChange | View, Create, Apply, Cancel, Export |
+
+Usulan Role: **Staf** = View, Create, Edit, Submit, Discard. **Manajer** = View, Approve, Reject, Export. **Administrator** = semua. `Costing.View` berarti dapat melihat tarif.
+
+---
+
+## 6. Data Dictionary (Konsep)
+
+| Entitas | Atribut utama |
+|---|---|
+| **Costing** | FG, Versi, Kode, Status, Asal (Manual, Massal, Migrasi), Catatan, SubmittedBy/At, DecidedBy/At, Alasan tolak, rowVersion |
+| **CostingLine** | Costing, Process, Rate per detik, Adjustment % |
+| **CostingCell** | CostingLine, Size, Waktu standar (detik), Tarif (5 desimal) |
+| **GlobalChange** | Kode, Persentase, Alasan, Filter, Status, AppliedBy/At |
+| **GlobalChangeItem** | GlobalChange, FG, Costing sumber, Costing hasil, keterangan bila dilewati |
+| **Process** (tambahan) | Rate per detik bawaan (opsional) |
+
+---
+
+## 7. Render Mode (Frontend)
+
+| Halaman | Render Mode | Alasan |
+|---|---|---|
+| Daftar costing, riwayat FG | **Interactive Server** | Filter dan paging dinamis |
+| Formulir costing (grid Proses × Size) | **Interactive Server** | Tarif dan total dihitung langsung |
+| Halaman approval | **Interactive Server** | Perbandingan dan dialog alasan |
+| Perubahan Biaya Massal | **Interactive Server** | Pratinjau sebelum apply |
+| Ekspor Excel | **Interactive Server** (unduhan lewat endpoint) | Unduhan berkas |
+
+---
+
+## 8. Edge Cases & Error Handling
+
+| # | Kasus | Perilaku |
+|---|---|---|
+| E1 | Langkah Internal atau Size baru ditambahkan ke FG setelah costing Active | Sel tarif kosong, FG Belum Siap sampai versi costing baru disetujui |
+| E2 | Langkah atau Size dihapus dari FG | Tarif terkait dihapus (perilaku Master Data); versi costing lama tetap utuh sebagai riwayat |
+| E3 | FG dinonaktifkan saat ada versi terbuka | Submit dan approve ditolak; versi dapat di-recall atau dibuang |
+| E4 | Administrator satu-satunya submit lalu approve | Diizinkan (AC-CS-07), tercatat di audit log |
+| E5 | Manajer mencoba menyetujui ajuannya sendiri | Ditolak server |
+| E6 | Perubahan massal menghasilkan rate 0 setelah pembulatan | Baris ditolak pada pratinjau |
+| E7 | Rate bawaan Process berubah | Hanya memengaruhi draft baru yang belum punya versi Active |
+| E8 | Koneksi terputus saat approve | Transaksi atomik; status diperiksa ulang setelah tersambung |
+
+---
+
+## 9. Non-Functional Requirements
+
+- Perhitungan memakai tipe desimal, tanpa floating point.
+- Permission dan aturan approver diperiksa di server. Rate dan tarif tidak dikirim ke pengguna tanpa izin.
+- Semua perubahan status tercatat di audit log.
+
+---
+
+## 10. Asumsi & Pertanyaan Terbuka
+
+| # | Asumsi / Pertanyaan | Status |
+|---|---|---|
+| Q1 | Part PCMS = proses per FG; hasil costing menjadi dasar upah | **Disetujui** |
+| Q2 | Waktu standar per size; rate bawaan per Process, dapat diubah di costing | **Disetujui** |
+| Q3 | Approval per FG; Adjustment % per proses | **Disetujui** |
+| Q4 | Approver ≠ submitter, kecuali Administrator | **Disetujui** |
+| Q5 | Upah dibayar per proses yang dikerjakan | **Disetujui** |
+| Q6 | Tanggal berlaku (effective date) PCMS tidak dibawa | Perlu konfirmasi |
+| Q7 | Perubahan massal menaikkan rate per detik, bukan tarif hasil | Perlu konfirmasi |
+| Q8 | Satu versi terbuka per FG; FG yang sudah punya versi terbuka dilewati oleh perubahan massal | Perlu konfirmasi |
+| Q9 | Waktu standar maksimal 2 desimal | Perlu konfirmasi |

@@ -231,3 +231,22 @@ Global: **Interactive Server** menjadi default aplikasi untuk fase 1. WebAssembl
 | Q5 | Satu sesi aktif per user (login baru menggantikan sesi lama, lihat AC-AM-06a). | **Disetujui** (mekanisme "menggantikan" adalah usulan SA, bukan "menolak login baru") |
 | Q7 | Penggunaan ASP.NET Core Identity. | **Izin diberikan user**; pemasangan dilakukan pada fase Architect saat solution dibuat |
 | Q6 | Katalog permission di bagian 2 bersifat indikatif dan difinalkan per modul. | Informasi |
+
+---
+
+## Enhancements
+
+### ENH-AM-01 — Permission Costing (Draft, menunggu persetujuan user)
+
+Sumber: `docs/FSD/Costing.md`.
+
+| Resource | Action |
+|---|---|
+| Costing | View, Create, Edit, Submit, Approve, Reject, Discard, Export |
+| Costing.GlobalChange | View, Create, Apply, Cancel, Export |
+| MasterData.FG, MasterData.Customer, MasterData.Process | tambah Export |
+| MasterData.Tarif | hapus Edit (dibersihkan migrasi sesuai E8) |
+
+- **AC-AM-E01** Mencentang action apa pun pada resource Costing otomatis menyertakan `View` (perluasan AC-AM-18).
+- **AC-AM-E02** Pengecualian "approver boleh sama dengan submitter" ditentukan oleh **role Administrator bawaan**, bukan oleh permission, sehingga tidak dapat diberikan ke role lain.
+- Model akses tetap satu role per user. Override permission per user dari PCMS tidak dibawa.

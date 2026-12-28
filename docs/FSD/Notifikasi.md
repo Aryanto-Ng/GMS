@@ -182,3 +182,22 @@ Tidak ada halaman Static SSR baru. WebAssembly tidak dipakai.
 | Q2 | NE-05/06/07 dikirim ke **semua** pemegang izin View modul terkait (kecuali pelaku) |
 | Q3 | Retensi 90 hari berlaku juga untuk notifikasi belum dibaca |
 | Q4 | Menu Pengaturan Notifikasi: Administrasi → grup **Notifikasi** (terpisah dari Hak Akses) |
+
+---
+
+## Enhancements
+
+### ENH-NT-01 — Notifikasi Approval Costing (Draft, menunggu persetujuan user)
+
+Sumber: `docs/FSD/Costing.md`.
+
+| ID | Peristiwa | Pemicu | Penerima | Menuju |
+|---|---|---|---|---|
+| NE-13 | **Costing diajukan** | Draft → PendingApproval | `Costing.Approve` | Halaman approval |
+| NE-14 | **Costing disetujui** | PendingApproval → Active | Submitter | Detail costing |
+| NE-15 | **Costing ditolak** | PendingApproval → Rejected | Submitter | Detail costing |
+
+- **AC-NT-E01** NE-14 dan NE-15 ditujukan ke **satu pengguna** (submitter), bukan semua pemegang izin. Tetap berlaku: pelaku tidak diberi tahu, dan penerima harus aktif serta memiliki `Costing.View`.
+- **AC-NT-E02** Kategori filter baru: **Costing**. Parameter tidak memuat rate atau tarif.
+- **AC-NT-E03** Ketiga jenis dapat diaktifkan atau dinonaktifkan di Pengaturan Notifikasi.
+- Pengiriman tetap polling 60 detik (SignalR PCMS tidak dibawa). Daftar costing tidak auto-refresh.

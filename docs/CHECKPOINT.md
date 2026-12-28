@@ -132,3 +132,5 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 > - [QA → Frontend] 2026-11-14: **BUG-003** (`docs/Bugs/BUG-003-Beranda-Dashboard-Dimuat-Berulang.md`): Beranda memuat 12 widget dua kali (prerender + sirkuit); siklus tanpa henti ±34 ribu kali teramati sekali di log Ary (belum direproduksi). Tes pengaman baru `DashboardLoadE2ETests`; StackFixture mencatat log HttpClient Web.
 
 > - [Frontend → QA] 2026-11-14: **BUG-003 diperbaiki:** `InteractiveServerRenderMode(prerender:false)` (muat data tidak lagi ganda), `System.Net.Http.HttpClient`=Warning di `appsettings.json` Web. E2E 49/49, bUnit 452/452. Siklus tanpa henti (poin 2) belum direproduksi, dipantau. **Ary: restart Gms.Web lalu uji login/Beranda.**
+
+> - [SA → User] 2026-12-28: **Draft FSD Costing v0.9** (`docs/FSD/Costing.md`, merge fitur PCMS F07-F11) + bab Enhancements di MasterData, AccessManagement, Beranda, Notifikasi. Tarif FG menjadi hasil costing yang disetujui; WO dan Payroll tidak berubah. **Menunggu persetujuan user** (Costing.md bagian 10: Q6-Q9; MasterData ENH-MD-01: blokir nonaktif Customer). Belum ada perubahan kode.

@@ -154,3 +154,19 @@ Beranda tidak menyimpan data sendiri. Seluruh angka adalah **hasil hitung (read 
 | Q3 | Tanpa grafik tren di fase 1 | **Disetujui** |
 | Q4 | Data dihitung saat dibuka dan saat Segarkan (tanpa auto-refresh) | **Disetujui** |
 | Q5 | Zona waktu aplikasi WIB | **Disetujui** |
+
+---
+
+## Enhancements
+
+### ENH-BR-01 — Widget Approval Costing (Draft, menunggu persetujuan user)
+
+Sumber: `docs/FSD/Costing.md`. Area baru: **Costing**.
+
+| ID | Widget | Isi | Syarat tampil | Klik menuju |
+|---|---|---|---|---|
+| W-14 | **Menunggu Approval** | Jumlah costing PendingApproval dan 5 teratas (paling lama menunggu) | `Costing.Approve` | Daftar costing, filter PendingApproval |
+| W-15 | **Ringkasan Costing** | Jumlah per status (Draft, PendingApproval, Rejected), FG tanpa costing aktif, 5 aktivitas terbaru | `Costing.View` | Daftar costing |
+| W-16 | **Ajuan Saya** | Costing yang saya buat atau ajukan: Draft, menunggu, ditolak (5 teratas) | `Costing.Submit` | Detail costing |
+
+Berlaku AC-BR-02 s.d. AC-BR-07. Aksi Cepat (W-13) tambah "Buat Costing" (`Costing.Create`).
