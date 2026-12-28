@@ -1,6 +1,11 @@
+using Gms.Api.Common;
+using Gms.Domain.Costings;
 using Gms.Domain.Sales;
+using Gms.Shared.Costings;
 using Gms.Shared.Enums;
 using Gms.Shared.Master;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Gms.Api.Tests.Infrastructure;
 
@@ -59,9 +64,50 @@ public static class MasterHelpers
         await h.Api.PutAsync($"{Base}/fgs/{fgId}/routing",
             new SaveRoutingRequest(processIds.ToList(), confirm, rowVersion ?? await h.FgRowVersionAsync(fgId)), h.AdminToken);
 
-    public static async Task<ApiResponse> PutTariffsAsync(this TestHost h, Guid fgId, IEnumerable<TariffCell> cells, uint? rowVersion = null) =>
-        await h.Api.PutAsync($"{Base}/fgs/{fgId}/tariffs",
-            new SaveTariffsRequest(cells.ToList(), rowVersion ?? await h.FgRowVersionAsync(fgId)), h.AdminToken);
+    /// <summary>
+    /// Menyiapkan tarif FG: menulis versi costing Approved yang berlaku hari ini langsung ke database (nilai persis, tanpa waktu
+    /// standar). Sel null menghapus tarif sel itu. Alur costing lewat API diuji terpisah di <c>Costings/</c>.
+    /// </summary>
+    public static async Task SetTariffsAsync(this TestHost h, Guid fgId, IEnumerable<TariffCell> cells)
+    {
+        var today = h.Services.GetRequiredService<AppTimeZone>().Today(TimeProvider.System);
+        await using var db = h.CreateDbContext();
+        var costing = await db.Costings.Include(c => c.Lines).ThenInclude(l => l.Cells)
+            .SingleOrDefaultAsync(c => c.FgId == fgId && c.Status == CostingStatus.Approved && c.EffectiveDate == today);
+        if (costing is null)
+        {
+            var version = 1 + (await db.Costings.Where(c => c.FgId == fgId).MaxAsync(c => (int?)c.Version) ?? 0);
+            var fgCode = await db.Fgs.Where(f => f.Id == fgId).Select(f => f.Code).SingleAsync();
+            costing = new Costing
+            {
+                FgId = fgId, Version = version, Code = $"CST-{fgCode}-v{version}", Status = CostingStatus.Approved,
+                Origin = CostingOrigin.Migration, EffectiveDate = today, CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.Costings.Add(costing);
+        }
+
+        foreach (var cell in cells)
+        {
+            var line = costing.Lines.SingleOrDefault(l => l.ProcessId == cell.ProcessId);
+            if (line is null)
+            {
+                line = new CostingLine { CostingId = costing.Id, ProcessId = cell.ProcessId, Seq = costing.Lines.Count + 1 };
+                costing.Lines.Add(line);
+            }
+
+            var stored = line.Cells.SingleOrDefault(c => c.SizeId == cell.SizeId);
+            if (stored is null)
+            {
+                line.Cells.Add(new CostingCell { CostingId = costing.Id, ProcessId = cell.ProcessId, SizeId = cell.SizeId, Tariff = cell.Rate });
+            }
+            else
+            {
+                stored.Tariff = cell.Rate;
+            }
+        }
+
+        await db.SaveChangesAsync();
+    }
 
     public static async Task<FgTariffGridDto> GetGridAsync(this TestHost h, Guid fgId) =>
         (await h.Api.GetAsync($"{Base}/fgs/{fgId}/tariffs", h.AdminToken)).Ok().As<FgTariffGridDto>();
@@ -79,7 +125,7 @@ public static class MasterHelpers
         var cells = grid.InternalSteps
             .SelectMany((step, i) => grid.Sizes.Select((size, j) => new TariffCell(step.ProcessId, size.Id, baseRate + (i * 100) + j)))
             .ToList();
-        (await h.PutTariffsAsync(fgId, cells)).Ok("isi semua tarif");
+        await h.SetTariffsAsync(fgId, cells);
     }
 
     /// <summary>Hasil penyiapan FG lengkap: 2 size (S,M), routing CUT(Internal) → EMB(Vendor) → SEW(Internal), tarif terisi.</summary>

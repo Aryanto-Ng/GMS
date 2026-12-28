@@ -20,7 +20,7 @@
         }
     </Chips>
     <Actions>
-        @if (_fg is not null && _user.HasPermission(Permissions.MasterData.Routing.Edit) && _user.HasPermission(Permissions.MasterData.Tarif.Edit))
+        @if (_fg is not null && _user.HasPermission(Permissions.MasterData.Routing.Edit))
         {
             <GmsButton Type="@BtnKind.Default" OnClick="() => _copyOpen = true">Salin dari FG lain</GmsButton>
         }
@@ -66,7 +66,7 @@ else
                 <FgRoutingTab Fg="_fg!" CanEdit="@_user.HasPermission(Permissions.MasterData.Routing.Edit)" OnSaved="ReloadAsync" OnDirty="d => _dirty = d" />
                 break;
             case FgTab.Tariffs:
-                <FgTariffTab Fg="_fg!" CanEdit="@_user.HasPermission(Permissions.MasterData.Tarif.Edit)" OnSaved="ReloadAsync" OnDirty="d => _dirty = d" OnGoto="SwitchAsync" />
+                <FgTariffTab Fg="_fg!" OnGoto="SwitchAsync" />
                 break;
             case FgTab.Readiness:
                 <FgReadinessTab Fg="_fg!" OnGoto="SwitchAsync" />

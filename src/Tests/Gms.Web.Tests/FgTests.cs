@@ -15,37 +15,6 @@ namespace Gms.Web.Tests;
 
 public sealed class TariffLogicTests
 {
-    [Theory]
-    [InlineData("", null, null)]
-    [InlineData("  ", null, null)]
-    [InlineData("350", "350", null)]
-    [InlineData("2.500", "2500", null)]
-    [InlineData("350,5", "350.5", null)]
-    [InlineData("0,12345", "0.12345", null)]
-    [InlineData("Rp 1.250,25", "1250.25", null)]
-    public void ParseCell_menerima_format_Indonesia_dan_kosong_berarti_belum_diisi(string text, string? expected, string? error)
-    {
-        var (rate, err) = TariffLogic.ParseCell(text);
-
-        Assert.Equal(expected is null ? null : decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), rate);
-        Assert.Equal(error, err);
-    }
-
-    [Theory]
-    [InlineData("0", "Harus lebih dari 0.")]
-    [InlineData("-5", "Harus lebih dari 0.")]
-    [InlineData("1,123456", "Maksimal 5 digit desimal.")]
-    [InlineData("1.5", "Gunakan koma untuk desimal (mis. 1,5) dan titik hanya untuk ribuan (mis. 1.500).")]
-    [InlineData("abc", "Hanya angka, titik ribuan, dan koma desimal yang diperbolehkan.")]
-    [InlineData("1.000.000.000", "Terlalu besar.")]
-    public void ParseCell_menolak_nilai_tidak_sah_tanpa_membulatkan_diam_diam(string text, string error)
-    {
-        var (rate, err) = TariffLogic.ParseCell(text);
-
-        Assert.Null(rate);
-        Assert.Equal(error, err);
-    }
-
     [Fact]
     public void FormatCell_membuang_nol_ekor_dan_mengosongkan_null()
     {
@@ -54,17 +23,6 @@ public sealed class TariffLogicTests
         Assert.Equal(string.Empty, TariffLogic.FormatCell(null));
     }
 
-    [Fact]
-    public void FirstFilled_dan_WouldOverwrite_untuk_Isi_semua()
-    {
-        string?[] row = ["", "400", "300", null];
-
-        Assert.Equal(400m, TariffLogic.FirstFilled(row));
-        Assert.True(TariffLogic.WouldOverwrite(row, 400m)); // 300 akan ditimpa
-        Assert.False(TariffLogic.WouldOverwrite(["", "400", "400,0"], 400m)); // nilai sama bukan timpa
-        Assert.False(TariffLogic.WouldOverwrite(["", ""], 400m));
-        Assert.Null(TariffLogic.FirstFilled(["", "abc"]));
-    }
 }
 
 public sealed class MockFgTests
@@ -173,38 +131,13 @@ public sealed class MockFgTests
     }
 
     [Fact]
-    public async Task Grid_tarif_memisahkan_langkah_internal_dan_vendor_dan_menolak_sel_tidak_sah()
+    public async Task Grid_tarif_memisahkan_langkah_internal_dan_vendor()
     {
-        var fg = await _fgs.GetAsync(MockFgApi.KemejaId);
-        var grid = await _fgs.GetTariffsAsync(fg.Id);
+        var grid = await _fgs.GetTariffsAsync(MockFgApi.KemejaId);
+
         Assert.Equal(["CUT", "SEW", "QC"], grid.InternalSteps.Select(s => s.ProcessCode));
         Assert.Equal(["BRD"], grid.VendorSteps.Select(s => s.ProcessCode));
         Assert.Equal(12, grid.Cells.Count);
-
-        var size = grid.Sizes[0].Id;
-        var request = new SaveTariffsRequest(
-            [new TariffCell(grid.InternalSteps[0].ProcessId, size, 0m), new TariffCell(grid.InternalSteps[1].ProcessId, size, 1.123456m),
-             new TariffCell(grid.VendorSteps[0].ProcessId, size, 5m), new TariffCell(grid.InternalSteps[2].ProcessId, Guid.NewGuid(), 5m)], grid.RowVersion);
-        var bad = await Fails(() => _fgs.SaveTariffsAsync(fg.Id, request));
-
-        Assert.Equal(["cells[0].rate", "cells[1].rate", "cells[2].processId", "cells[3].sizeId"], bad.Problem.Errors!.Keys.Order());
-        Assert.Equal("Tarif harus lebih dari 0.", bad.Problem.Errors["cells[0].rate"][0]);
-        Assert.Equal("Tarif maksimal 5 digit di belakang koma.", bad.Problem.Errors["cells[1].rate"][0]);
-    }
-
-    [Fact]
-    public async Task Menyimpan_tarif_menaikkan_versi_dan_mengosongkan_sel_membatalkan_kesiapan()
-    {
-        var fg = await _fgs.GetAsync(MockFgApi.KemejaId);
-        var grid = await _fgs.GetTariffsAsync(fg.Id);
-
-        var saved = await _fgs.SaveTariffsAsync(fg.Id, new SaveTariffsRequest([new TariffCell(grid.InternalSteps[1].ProcessId, grid.Sizes[3].Id, null)], grid.RowVersion));
-
-        Assert.Equal(grid.RowVersion + 1, saved.RowVersion);
-        Assert.Contains(saved.Cells, c => c.Rate is null);
-        var readiness = await _fgs.GetReadinessAsync(fg.Id);
-        Assert.False(readiness.IsReady);
-        Assert.Equal("Tarif Sewing untuk size XL belum diisi.", Assert.Single(readiness.Items, i => i is { Code: "fg.tariffs", Ok: false }).Message);
     }
 
     [Fact]
@@ -437,88 +370,12 @@ public sealed class FgPageTests : WebTestBase
         Tab(cut, "Tarif").Click();
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".gms-tariff")));
 
-        Assert.Equal("2.500", cut.Find("input[aria-label='Sewing, size S, tarif']").GetAttribute("value"));
-        Assert.Equal("350", cut.Find("input[aria-label='Cutting, size XL, tarif']").GetAttribute("value"));
+        var table = cut.Find(".gms-tariff");
+        Assert.Contains("2.500", table.TextContent);
         Assert.Contains("Tanpa tarif (dikerjakan vendor)", cut.Find(".gms-vendorrow").TextContent);
-        Assert.Equal(12, cut.FindAll(".gms-tariff input").Count);
-        Assert.DoesNotContain("belum diisi", cut.Markup.Replace("Tanpa tarif", ""));
-    }
-
-    [Fact]
-    public void Tarif_input_tidak_sah_menampilkan_galat_sel_terhubung_dan_tombol_simpan_tidak_mengirim()
-    {
-        var cut = Detail(MockFgApi.KemejaId);
-        WaitReady(cut);
-        Tab(cut, "Tarif").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".gms-tariff")));
-
-        var cell = cut.Find("input[aria-label='Sewing, size S, tarif']");
-        cell.Change("1,123456");
-        cell = cut.Find("input[aria-label='Sewing, size S, tarif']");
-        Assert.Equal("true", cell.GetAttribute("aria-invalid"));
-        Assert.Contains("Maksimal 5 digit desimal.", cut.Find($"#{cell.GetAttribute("aria-describedby")}").TextContent);
-        cut.Find("input[aria-label='Sewing, size M, tarif']").Change("1.5");
-        Assert.Contains("Gunakan koma untuk desimal", cut.Markup);
-        var versionBefore = Sync(_fgs.GetAsync(MockFgApi.KemejaId)).RowVersion;
-        cut.FindAll("button.gms-btn").Single(b => b.TextContent.Contains("Simpan tarif")).Click();
-
-        Assert.Equal(versionBefore, Sync(_fgs.GetAsync(MockFgApi.KemejaId)).RowVersion);
-    }
-
-    [Fact]
-    public void Tarif_ubah_sel_menandai_perubahan_lalu_simpan_menyimpan_ke_server_dan_mengosongkan_sel_membuat_peringatan()
-    {
-        var cut = Detail(MockFgApi.KemejaId);
-        WaitReady(cut);
-        Tab(cut, "Tarif").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".gms-tariff")));
-
-        Assert.DoesNotContain("Ada perubahan belum disimpan", cut.Markup);
-        cut.Find("input[aria-label='QC, size L, tarif']").Change("450,5");
-        Assert.Contains("Ada perubahan belum disimpan", cut.Markup);
-        cut.Find("input[aria-label='Sewing, size XL, tarif']").Change("");
-        Assert.Contains("1 sel belum diisi (Sewing · XL)", cut.Find(".gms-warn").TextContent);
-        cut.FindAll("button.gms-btn").Single(b => b.TextContent.Contains("Simpan tarif")).Click();
-
-        cut.WaitForAssertion(() => Assert.DoesNotContain("Ada perubahan belum disimpan", cut.Markup));
-        var grid = Sync(_fgs.GetTariffsAsync(MockFgApi.KemejaId));
-        Assert.Contains(grid.Cells, c => c.Rate == 450.5m);
-        Assert.Contains(grid.Cells, c => c.Rate is null);
-    }
-
-    [Fact]
-    public void Tarif_Isi_semua_mengisi_baris_dan_meminta_konfirmasi_bila_menimpa_isian_berbeda()
-    {
-        var cut = Detail(MockFgApi.KemejaId);
-        WaitReady(cut);
-        Tab(cut, "Tarif").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".gms-tariff")));
-        cut.Find("input[aria-label='QC, size M, tarif']").Change("");
-        cut.Find("input[aria-label='QC, size S, tarif']").Change("");
-
-        cut.Find("[aria-label='Isi semua QC']").Click(); // yang terisi seragam (400) → langsung mengisi tanpa konfirmasi
-        Assert.Equal("400", cut.Find("input[aria-label='QC, size M, tarif']").GetAttribute("value"));
-
-        cut.Find("input[aria-label='QC, size XL, tarif']").Change("999");
-        cut.Find("[aria-label='Isi semua QC']").Click(); // nilai pertama 400 akan menimpa 999 → konfirmasi
-        cut.WaitForAssertion(() => Assert.Contains("Timpa isian baris ini?", cut.Markup));
-        LastDialogButton(cut).Click();
-
-        cut.WaitForAssertion(() => Assert.Equal("400", cut.Find("input[aria-label='QC, size XL, tarif']").GetAttribute("value")));
-    }
-
-    [Fact]
-    public void Tarif_hanya_baca_tanpa_izin_Edit_nonaktifkan_input_dan_sembunyikan_simpan()
-    {
-        SignIn(Permissions.MasterData.FG.View, Permissions.MasterData.Tarif.View, Permissions.MasterData.Routing.View);
-        var cut = Detail(MockFgApi.KemejaId);
-        WaitReady(cut);
-        Tab(cut, "Tarif").Click();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".gms-tariff")));
-
-        Assert.All(cut.FindAll(".gms-tariff input"), i => Assert.True(i.HasAttribute("disabled")));
+        Assert.Empty(cut.FindAll(".gms-tariff input"));
         Assert.DoesNotContain("Simpan tarif", cut.Markup);
-        Assert.DoesNotContain("Isi semua", cut.Find(".gms-tariff").TextContent);
+        Assert.DoesNotContain("belum bertarif", cut.Markup);
     }
 
     [Fact]

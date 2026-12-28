@@ -233,8 +233,6 @@ public sealed record FgTariffGridDto(
     public DateOnly? ScheduledDate { get; init; }
 }
 
-public sealed record SaveTariffsRequest(IReadOnlyList<TariffCell> Cells, uint RowVersion);
-
 public sealed record FgReadinessDto(bool IsReady, IReadOnlyList<ReadinessItem> Items);
 
 public sealed record CopyFgRequest(Guid SourceFgId, bool ConfirmOverwrite = false);
@@ -259,7 +257,6 @@ public interface IFgApi : IMasterCrudApi<FgListItem, FgDto, SaveFgRequest>
     Task<FgRoutingDto> GetRoutingAsync(Guid fgId, CancellationToken ct = default);
     Task<FgRoutingDto> SaveRoutingAsync(Guid fgId, SaveRoutingRequest request, CancellationToken ct = default);
     Task<FgTariffGridDto> GetTariffsAsync(Guid fgId, CancellationToken ct = default);
-    Task<FgTariffGridDto> SaveTariffsAsync(Guid fgId, SaveTariffsRequest request, CancellationToken ct = default);
     Task<FgReadinessDto> GetReadinessAsync(Guid fgId, CancellationToken ct = default);
     Task<CopyFgPreviewDto> PreviewCopyFromAsync(Guid fgId, CopyFgRequest request, CancellationToken ct = default);
     Task<FgDto> CopyFromAsync(Guid fgId, CopyFgRequest request, CancellationToken ct = default);

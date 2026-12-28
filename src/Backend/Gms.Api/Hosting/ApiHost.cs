@@ -7,6 +7,7 @@ using Gms.Api.Features.Access.Auth;
 using Gms.Api.Features.Access.Roles;
 using Gms.Api.Features.Access.Seeding;
 using Gms.Api.Features.Access.Users;
+using Gms.Api.Features.Costings;
 using Gms.Api.Features.Master;
 using Gms.Api.Features.Notifications;
 using Gms.Api.Features.Dashboard;
@@ -135,6 +136,10 @@ public static class ApiHost
         services.AddScoped<PayrollQueries>();
         services.AddScoped<PayrollPeriodQueries>();
         services.AddScoped<DashboardQueries>();
+        services.AddScoped<CostingDrafts>();
+        services.AddScoped<CostingQueries>();
+        services.AddScoped<GlobalChangePlanner>();
+        services.AddScoped<GlobalChangeQueries>();
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<NotificationQueries>();
         services.AddScoped<NotificationEmitter>();
@@ -199,6 +204,7 @@ public static class ApiHost
         DeliveryEndpoints.Map(app);
         PayrollEndpoints.Map(app);
         DashboardEndpoints.Map(app);
+        CostingEndpoints.Map(app);
         NotificationEndpoints.Map(app);
     }
 }

@@ -1,7 +1,9 @@
 using System.Linq.Expressions;
+using Gms.Api.Features.Costings;
 using Gms.Domain.Master;
 using Gms.Infrastructure.Persistence;
 using Gms.Shared.Common;
+using Gms.Shared.Costings;
 using Gms.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,24 +11,30 @@ namespace Gms.Api.Features.Master;
 
 /// <summary>
 /// Status kesiapan FG "Siap Produksi" (FSD Master Data 4.11): FG aktif, minimal 1 Size Berlaku, routing berisi minimal
-/// 1 langkah dengan semua proses aktif, dan setiap langkah Internal memiliki tarif (&gt; 0) untuk SETIAP Size Berlaku.
-/// Karena FK komposit menjamin tarif hanya mungkin untuk langkah+size yang sah, kelengkapan cukup diperiksa dengan
-/// <c>jumlah tarif = langkah Internal × size</c>.
+/// 1 langkah dengan semua proses aktif, dan setiap langkah Internal memiliki tarif untuk SETIAP Size Berlaku pada versi
+/// costing yang berlaku pada tanggal yang diperiksa (ADR-017).
 /// </summary>
 public static class FgReadiness
 {
     /// <summary>Predikat set-based (dapat dipakai di WHERE untuk daftar dan filter).</summary>
-    public static Expression<Func<Fg, bool>> IsReady(GmsDbContext db) =>
+    public static Expression<Func<Fg, bool>> IsReady(GmsDbContext db, DateOnly today) =>
         f => f.IsActive
-             && db.FgSizes.Count(s => s.FgId == f.Id) > 0
-             && db.FgRoutingSteps.Count(s => s.FgId == f.Id) > 0
+             && db.FgSizes.Any(s => s.FgId == f.Id)
+             && db.FgRoutingSteps.Any(s => s.FgId == f.Id)
              && !db.FgRoutingSteps.Any(s => s.FgId == f.Id && !db.Processes.Any(p => p.Id == s.ProcessId && p.IsActive))
-             && db.FgTariffs.Count(t => t.FgId == f.Id)
-             == db.FgRoutingSteps.Count(s => s.FgId == f.Id && db.Processes.Any(p => p.Id == s.ProcessId && p.Type == ProcessType.Internal))
-             * db.FgSizes.Count(s => s.FgId == f.Id);
+             // Tidak boleh ada pasangan (langkah Internal, size) tanpa sel bertarif pada versi efektif.
+             && !db.FgRoutingSteps.Any(s => s.FgId == f.Id
+                 && db.Processes.Any(p => p.Id == s.ProcessId && p.Type == ProcessType.Internal)
+                 && db.FgSizes.Any(z => z.FgId == f.Id && !db.CostingCells.Any(c =>
+                     c.ProcessId == s.ProcessId && c.SizeId == z.SizeId && c.Tariff != null
+                     && db.Costings.Any(v => v.Id == c.CostingId && v.FgId == f.Id && v.Status == CostingStatus.Approved
+                         && v.EffectiveDate <= today
+                         && !db.Costings.Any(n => n.FgId == f.Id && n.Status == CostingStatus.Approved
+                             && n.EffectiveDate <= today && n.EffectiveDate > v.EffectiveDate)))));
 
     /// <summary>Himpunan id FG (dari <paramref name="ids"/>) yang Siap Produksi.</summary>
-    public static async Task<HashSet<Guid>> ReadyIdsAsync(GmsDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    public static async Task<HashSet<Guid>> ReadyIdsAsync(
+        GmsDbContext db, IReadOnlyCollection<Guid> ids, DateOnly today, CancellationToken ct)
     {
         if (ids.Count == 0)
         {
@@ -35,14 +43,16 @@ public static class FgReadiness
 
         var ready = await db.Fgs.AsNoTracking()
             .Where(f => ids.Contains(f.Id))
-            .Where(IsReady(db))
+            .Where(IsReady(db, today))
             .Select(f => f.Id)
             .ToListAsync(ct);
         return ready.ToHashSet();
     }
 
     /// <summary>Daftar periksa rinci dengan alasan spesifik per butir (AC-MD-17).</summary>
-    public static async Task<(bool IsReady, List<ReadinessItem> Items)> EvaluateAsync(GmsDbContext db, Guid fgId, CancellationToken ct)
+    /// <param name="version">Versi costing yang dinilai; pemanggil menentukannya SEKALI per transaksi (ADR-017).</param>
+    public static async Task<(bool IsReady, List<ReadinessItem> Items)> EvaluateAsync(
+        GmsDbContext db, Guid fgId, CostingVersionRef? version, CancellationToken ct)
     {
         var fg = await db.Fgs.AsNoTracking().Where(f => f.Id == fgId).Select(f => new { f.IsActive }).SingleAsync(ct);
         var sizes = await db.FgSizes.AsNoTracking()
@@ -55,11 +65,7 @@ public static class FgReadiness
             .Join(db.Processes, s => s.ProcessId, p => p.Id, (s, p) => new { s.Seq, p.Id, p.Code, p.Name, p.Type, p.IsActive })
             .OrderBy(s => s.Seq)
             .ToListAsync(ct);
-        var tariffKeys = await db.FgTariffs.AsNoTracking()
-            .Where(t => t.FgId == fgId)
-            .Select(t => new { t.ProcessId, t.SizeId })
-            .ToListAsync(ct);
-        var filled = tariffKeys.Select(t => (t.ProcessId, t.SizeId)).ToHashSet();
+        var filled = await EffectiveTariffs.TariffsAsync(db, version?.Id, ct);
 
         var items = new List<ReadinessItem>
         {
@@ -94,9 +100,9 @@ public static class FgReadiness
             var missing = new List<string>();
             foreach (var step in internalSteps)
             {
-                foreach (var size in sizes.Where(z => !filled.Contains((step.Id, z.Id))))
+                foreach (var size in sizes.Where(z => !filled.ContainsKey((step.Id, z.Id))))
                 {
-                    missing.Add($"Tarif {step.Name} untuk size {size.Code} belum diisi.");
+                    missing.Add($"Tarif {step.Name} untuk size {size.Code}: belum ada costing yang disetujui.");
                 }
             }
 

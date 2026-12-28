@@ -27,6 +27,21 @@ public static class AuditEvents
     public const string RoleDeleted = "RoleDeleted";
     public const string AccessDenied = "AccessDenied";
 
+    // Costing
+    public const string CostingCreated = "CostingCreated";
+    public const string CostingUpdated = "CostingUpdated";
+    public const string CostingSubmitted = "CostingSubmitted";
+    public const string CostingRecalled = "CostingRecalled";
+    public const string CostingApproved = "CostingApproved";
+    public const string CostingRejected = "CostingRejected";
+    public const string CostingRevised = "CostingRevised";
+    public const string CostingDiscarded = "CostingDiscarded";
+    public const string CostingScheduleCancelled = "CostingScheduleCancelled";
+    public const string CostingGlobalChangeCreated = "CostingGlobalChangeCreated";
+    public const string CostingGlobalChangeUpdated = "CostingGlobalChangeUpdated";
+    public const string CostingGlobalChangeApplied = "CostingGlobalChangeApplied";
+    public const string CostingGlobalChangeCancelled = "CostingGlobalChangeCancelled";
+
     // Customer PO
     public const string PoCreated = "PoCreated";
     public const string PoUpdated = "PoUpdated";

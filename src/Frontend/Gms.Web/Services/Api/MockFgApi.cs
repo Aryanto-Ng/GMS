@@ -210,45 +210,6 @@ public sealed class MockFgApi : MockCrud<FgListItem, FgDto, SaveFgRequest>, IFgA
         lock (Gate) { Current(fgId); return Task.FromResult(Grid(fgId)); }
     }
 
-    public Task<FgTariffGridDto> SaveTariffsAsync(Guid fgId, SaveTariffsRequest request, CancellationToken ct = default)
-    {
-        lock (Gate)
-        {
-            var fg = Current(fgId);
-            if (fg.RowVersion != request.RowVersion) { throw Stale(); }
-            var internalIds = StepsOf(fgId).Where(s => s.ProcessType == ProcessType.Internal).Select(s => s.ProcessId).ToHashSet();
-            var sizeIds = SizesOf(fgId).Select(s => s.Id).ToHashSet();
-            var errors = new Dictionary<string, string[]>();
-            var cells = request.Cells ?? [];
-            for (var i = 0; i < cells.Count; i++)
-            {
-                var c = cells[i];
-                if (!internalIds.Contains(c.ProcessId)) { errors[$"cells[{i}].processId"] = ["Tarif hanya untuk langkah bertipe Internal pada routing FG ini."]; continue; }
-                if (!sizeIds.Contains(c.SizeId)) { errors[$"cells[{i}].sizeId"] = ["Size bukan Size Berlaku FG ini."]; continue; }
-                if (c.Rate is { } rate)
-                {
-                    if (rate <= 0) { errors[$"cells[{i}].rate"] = ["Tarif harus lebih dari 0."]; }
-                    else if (decimal.Round(rate, 5) != rate) { errors[$"cells[{i}].rate"] = ["Tarif maksimal 5 digit di belakang koma."]; }
-                    else if (rate > 999_999_999m) { errors[$"cells[{i}].rate"] = ["Tarif terlalu besar."]; }
-                }
-            }
-
-            if (errors.Count > 0)
-            {
-                throw MockAccessStore.Problem(ProblemTypes.ValidationFailed, 422, "Data tidak valid.", "Periksa kembali isian yang ditandai.", errors: errors);
-            }
-
-            if (!_fgTariffs.TryGetValue(fgId, out var tariffs)) { _fgTariffs[fgId] = tariffs = []; }
-            foreach (var c in cells)
-            {
-                if (c.Rate is { } r) { tariffs[(c.ProcessId, c.SizeId)] = r; } else { tariffs.Remove((c.ProcessId, c.SizeId)); }
-            }
-
-            Touch(fgId, request.RowVersion);
-            return Task.FromResult(Grid(fgId));
-        }
-    }
-
     public Task<FgReadinessDto> GetReadinessAsync(Guid fgId, CancellationToken ct = default)
     {
         lock (Gate)

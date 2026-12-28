@@ -94,7 +94,6 @@ public sealed class Fg : MasterEntity, ICodedEntity
 
     public ICollection<FgSize> Sizes { get; set; } = [];
     public ICollection<FgRoutingStep> RoutingSteps { get; set; } = [];
-    public ICollection<FgTariff> Tariffs { get; set; } = [];
 }
 
 /// <summary>Size Berlaku sebuah FG.</summary>
@@ -111,13 +110,4 @@ public sealed class FgRoutingStep
     public Guid FgId { get; set; }
     public Guid ProcessId { get; set; }
     public int Seq { get; set; }
-}
-
-/// <summary>Tarif per FG × Proses (Internal) × Size, presisi 5 desimal, harus &gt; 0.</summary>
-public sealed class FgTariff
-{
-    public Guid FgId { get; set; }
-    public Guid ProcessId { get; set; }
-    public Guid SizeId { get; set; }
-    public decimal Rate { get; set; }
 }

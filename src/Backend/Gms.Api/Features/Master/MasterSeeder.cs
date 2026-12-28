@@ -2,6 +2,8 @@ using Gms.Api.Common;
 using Gms.Api.Hosting;
 using Gms.Api.Security;
 using Gms.Domain.Common;
+using Gms.Domain.Costings;
+using Gms.Shared.Costings;
 using Gms.Domain.Master;
 using Gms.Infrastructure.Persistence;
 using Gms.Shared.Enums;
@@ -18,8 +20,11 @@ public sealed class MasterSeeder(
     GmsDbContext db,
     NumberSequences sequences,
     TimeProvider time,
+    AppTimeZone zone,
     IOptions<SeedOptions> options) : IDataSeeder
 {
+    private const decimal DemoRatePerSecond = 5m;
+
     public const string InternalStockCustomerName = "STOK INTERNAL";
 
     public int Order => 20;
@@ -95,6 +100,13 @@ public sealed class MasterSeeder(
             ("FIN", new Process { Code = "FIN", Name = "Finishing", Type = ProcessType.Internal }),
             ("PCK", new Process { Code = "PCK", Name = "Packing", Type = ProcessType.Internal }));
 
+        foreach (var process in processes.Values.Where(p => p.Type == ProcessType.Internal && p.DefaultRatePerSecond is null))
+        {
+            process.DefaultRatePerSecond = DemoRatePerSecond;
+        }
+
+        await db.SaveChangesAsync(ct);
+
         var maju = await EnsureCustomerAsync("PT Maju Jaya", ct);
         await EnsureCustomerAsync("PT Karya Mandiri", ct);
 
@@ -164,7 +176,7 @@ public sealed class MasterSeeder(
 
     private async Task EnsureFgAsync(
         string code, string name, string kind, Guid? customerId, string[] sizeCodes, string[] processCodes,
-        Dictionary<string, decimal> baseRates, Dictionary<string, Size> sizes, Dictionary<string, Process> processes, CancellationToken ct)
+        Dictionary<string, decimal> baseTariffs, Dictionary<string, Size> sizes, Dictionary<string, Process> processes, CancellationToken ct)
     {
         if (await db.Fgs.AnyAsync(f => f.Code == code, ct))
         {
@@ -182,17 +194,39 @@ public sealed class MasterSeeder(
             fg.RoutingSteps.Add(new FgRoutingStep { FgId = fg.Id, ProcessId = processes[processCodes[i]].Id, Seq = i + 1 });
         }
 
-        // Tarif naik 10% per tingkat size (agar terlihat tarif berbeda per size).
-        foreach (var (processCode, rate) in baseRates)
+        db.Fgs.Add(fg);
+
+        // Tarif demo berasal dari costing Approved (ADR-017): waktu standar naik 10% per tingkat size.
+        var costing = new Costing
         {
+            FgId = fg.Id, Version = 1, Code = $"CST-{code}-v1", Status = CostingStatus.Approved, Origin = CostingOrigin.Manual,
+            EffectiveDate = zone.Today(time), DecidedAt = time.GetUtcNow(), CreatedAt = time.GetUtcNow(),
+        };
+        var seq = 0;
+        foreach (var processCode in processCodes)
+        {
+            seq++;
+            if (!baseTariffs.TryGetValue(processCode, out var baseTariff))
+            {
+                continue;
+            }
+
+            var processId = processes[processCode].Id;
+            var line = new CostingLine { CostingId = costing.Id, ProcessId = processId, Seq = seq, RatePerSecond = DemoRatePerSecond };
             for (var s = 0; s < sizeCodes.Length; s++)
             {
-                var value = decimal.Round(rate * (1m + 0.10m * s), 5);
-                fg.Tariffs.Add(new FgTariff { FgId = fg.Id, ProcessId = processes[processCode].Id, SizeId = sizes[sizeCodes[s]].Id, Rate = value });
+                var seconds = decimal.Round(baseTariff * (1m + 0.10m * s) / DemoRatePerSecond, CostingLimits.SecondsDecimals);
+                line.Cells.Add(new CostingCell
+                {
+                    CostingId = costing.Id, ProcessId = processId, SizeId = sizes[sizeCodes[s]].Id, StandardSeconds = seconds,
+                    Tariff = CostingMath.Tariff(DemoRatePerSecond, seconds, 0m),
+                });
             }
+
+            costing.Lines.Add(line);
         }
 
-        db.Fgs.Add(fg);
+        db.Costings.Add(costing);
         await db.SaveChangesAsync(ct);
     }
 }

@@ -1,4 +1,5 @@
 using Gms.Api.Common;
+using Gms.Api.Features.Costings;
 using Gms.Api.Features.Master;
 using Gms.Api.Security;
 using Gms.Domain.Production;
@@ -216,10 +217,12 @@ public sealed class WoQueries(GmsDbContext db, ICurrentUser user, AppTimeZone zo
             select new { Line = l, FgCode = f.Code, FgName = f.Name, ColorCode = c.Code, ColorName = c.Name, SizeCode = s.Code, SizeName = s.Name, s.SortOrder })
             .ToListAsync(ct);
 
+        var today = zone.Today(time);
         var options = new List<WoCreationFgOption>();
         foreach (var group in rows.GroupBy(r => r.Line.FgId))
         {
-            var (isReady, readiness) = await FgReadiness.EvaluateAsync(db, group.Key, ct);
+            var (isReady, readiness) = await FgReadiness.EvaluateAsync(db, group.Key,
+                await EffectiveTariffs.CurrentAsync(db, group.Key, today, ct), ct);
             var first = group.First();
             var cells = group
                 .Select(r => new WoCreationCell(
@@ -243,8 +246,17 @@ public sealed class WoQueries(GmsDbContext db, ICurrentUser user, AppTimeZone zo
             throw ProblemException.StateConflict($"Hanya WO Draft yang dapat dirilis (status saat ini: {wo.Status}).");
         }
 
-        var evaluation = await WoRelease.EvaluateAsync(db, wo, ct);
-        return new WoReleasePreviewDto(evaluation.Checks, evaluation.Checks.All(c => c.Ok), evaluation.StepCount, evaluation.TariffCellCount);
+        var today = zone.Today(time);
+        var version = await EffectiveTariffs.CurrentAsync(db, wo.FgId, today, ct);
+        var scheduled = await EffectiveTariffs.ScheduledAsync(db, wo.FgId, today, ct);
+        var evaluation = await WoRelease.EvaluateAsync(db, wo, version, ct);
+        return new WoReleasePreviewDto(evaluation.Checks, evaluation.Checks.All(c => c.Ok), evaluation.StepCount, evaluation.TariffCellCount)
+        {
+            CostingCode = version?.Code,
+            CostingEffectiveDate = version?.EffectiveDate,
+            ScheduledCostingCode = scheduled?.Code,
+            ScheduledDate = scheduled?.EffectiveDate,
+        };
     }
 
     public async Task<WoClosePreviewDto> PreviewCloseAsync(Guid id, CancellationToken ct)

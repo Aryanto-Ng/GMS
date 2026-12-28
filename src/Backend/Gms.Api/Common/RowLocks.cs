@@ -86,6 +86,22 @@ public static class RowLocks
         await RunAsync(command, ct);
     }
 
+    /// <summary>
+    /// Mengunci baris fgs <c>FOR UPDATE</c> berurutan menurut id (ADR-017: semua perubahan status costing diserialkan per FG).
+    /// Alur costing tidak mengunci WO/PO/stok sehingga tidak bersilangan dengan urutan kunci ADR-004.
+    /// </summary>
+    public static async Task LockFgsAsync(GmsDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var command = Command(db, "SELECT id FROM fgs WHERE id = ANY(@ids) ORDER BY id FOR UPDATE");
+        command.Parameters.Add(new NpgsqlParameter("ids", ids.ToArray()));
+        await RunAsync(command, ct);
+    }
+
     /// <summary>Mengunci satu baris work_orders <c>FOR UPDATE</c> (urutan kunci ke-2, sebelum po_lines).</summary>
     public static async Task LockWorkOrderAsync(GmsDbContext db, Guid woId, CancellationToken ct)
     {

@@ -47,7 +47,7 @@ public sealed class NotificationE2ETests(StackFixture stack)
         var page = await stack.LoginAsAdminAsync();
         await StackFixture.GotoInteractiveAsync(page, "/admin/notifications");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Pengaturan Notifikasi" })).ToBeVisibleAsync();
-        await Expect(page.GetByRole(AriaRole.Checkbox)).ToHaveCountAsync(16);
+        await Expect(page.GetByRole(AriaRole.Checkbox)).ToHaveCountAsync(19);
 
         var due = page.GetByLabel("Ambang jatuh tempo (hari)");
         await due.FillAsync("5");

@@ -94,7 +94,7 @@ public static class PermissionCatalog
         Add(ModMaster, "MasterData.Vendor", "vendor", true, Crud);
         Add(ModMaster, "MasterData.FG", "FG", true, "View", "Create", "Edit", "Deactivate", "Import", "Export");
         Add(ModMaster, "MasterData.Routing", "routing FG", true, "View", "Edit");
-        Add(ModMaster, "MasterData.Tarif", "tarif", true, "View", "Edit");
+        Add(ModMaster, "MasterData.Tarif", "tarif", true, "View");
         Add(ModMaster, "MasterData.Pekerja", "pekerja", true, "View", "Create", "Edit", "Deactivate", "Import");
 
         // Costing

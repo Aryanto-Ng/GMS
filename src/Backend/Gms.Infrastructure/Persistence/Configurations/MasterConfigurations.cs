@@ -145,7 +145,6 @@ internal sealed class FgConfiguration : IEntityTypeConfiguration<Fg>
 
         builder.HasMany(x => x.Sizes).WithOne().HasForeignKey(x => x.FgId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(x => x.RoutingSteps).WithOne().HasForeignKey(x => x.FgId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(x => x.Tariffs).WithOne().HasForeignKey(x => x.FgId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -166,31 +165,11 @@ internal sealed class FgRoutingStepConfiguration : IEntityTypeConfiguration<FgRo
         builder.ToTable("fg_routing_steps", t => t.HasCheckConstraint("ck_fg_routing_steps_seq", "seq >= 1"));
         builder.GuidKey();
 
-        // Satu Process hanya sekali per FG. Juga menjadi kunci prinsipal FK komposit dari fg_tariffs.
+        // Satu Process hanya sekali per FG.
         builder.HasAlternateKey(x => new { x.FgId, x.ProcessId }).HasName("ux_fg_routing_steps_fg_process");
         builder.HasOne<Process>().WithMany().HasForeignKey(x => x.ProcessId).OnDelete(DeleteBehavior.Restrict);
 
         // Unik (fg_id, seq) dibuat DEFERRABLE lewat migrasi SQL (lihat migrasi AdvancedConstraints);
         // sengaja tidak dideklarasikan di sini agar tidak menjadi indeks ganda.
-    }
-}
-
-internal sealed class FgTariffConfiguration : IEntityTypeConfiguration<FgTariff>
-{
-    public void Configure(EntityTypeBuilder<FgTariff> builder)
-    {
-        builder.ToTable("fg_tariffs", t => t.HasCheckConstraint("ck_fg_tariffs_rate", "rate > 0"));
-        builder.HasKey(x => new { x.FgId, x.ProcessId, x.SizeId });
-        builder.Property(x => x.Rate).HasPrecision(18, 5);
-
-        // Tarif hanya sah untuk langkah routing dan size berlaku FG tersebut; hapus langkah/size => tarif ikut terhapus.
-        builder.HasOne<FgRoutingStep>().WithMany()
-            .HasForeignKey(x => new { x.FgId, x.ProcessId })
-            .HasPrincipalKey(x => new { x.FgId, x.ProcessId })
-            .OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<FgSize>().WithMany()
-            .HasForeignKey(x => new { x.FgId, x.SizeId })
-            .HasPrincipalKey(x => new { x.FgId, x.SizeId })
-            .OnDelete(DeleteBehavior.Cascade);
     }
 }

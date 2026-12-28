@@ -44,7 +44,6 @@ public sealed class GmsDbContext(DbContextOptions<GmsDbContext> options)
     public DbSet<Fg> Fgs => Set<Fg>();
     public DbSet<FgSize> FgSizes => Set<FgSize>();
     public DbSet<FgRoutingStep> FgRoutingSteps => Set<FgRoutingStep>();
-    public DbSet<FgTariff> FgTariffs => Set<FgTariff>();
 
     // Costing
     public DbSet<Costing> Costings => Set<Costing>();

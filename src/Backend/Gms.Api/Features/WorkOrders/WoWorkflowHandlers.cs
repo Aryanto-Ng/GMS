@@ -1,5 +1,6 @@
 using Gms.Api.Audit;
 using Gms.Api.Common;
+using Gms.Api.Features.Costings;
 using Gms.Api.Features.Master;
 using Gms.Api.Features.Sales;
 using Gms.Api.Security;
@@ -19,7 +20,8 @@ internal sealed record WoReleaseEvaluation(List<ReadinessItem> Checks, int StepC
 
 internal static class WoRelease
 {
-    public static async Task<WoReleaseEvaluation> EvaluateAsync(GmsDbContext db, WorkOrder wo, CancellationToken ct)
+    public static async Task<WoReleaseEvaluation> EvaluateAsync(
+        GmsDbContext db, WorkOrder wo, CostingVersionRef? version, CancellationToken ct)
     {
         var checks = new List<ReadinessItem>();
 
@@ -28,7 +30,7 @@ internal static class WoRelease
         checks.Add(new ReadinessItem("po.status", poOk,
             poOk ? $"PO berstatus {poStatus}." : $"PO berstatus {poStatus}; WO hanya dapat dirilis bila PO Confirmed atau In Progress.", "po"));
 
-        var (_, fgItems) = await FgReadiness.EvaluateAsync(db, wo.FgId, ct);
+        var (_, fgItems) = await FgReadiness.EvaluateAsync(db, wo.FgId, version, ct);
         checks.AddRange(fgItems);
 
         var lines = await db.WoLines.AsNoTracking().Where(l => l.WoId == wo.Id).ToListAsync(ct);
@@ -108,7 +110,7 @@ internal static class WoFlow
 }
 
 /// <summary>Rilis WO: Draft → Released dengan snapshot routing, tarif, dan label (AC-WO-09..12).</summary>
-public sealed class ReleaseWorkOrderHandler(GmsDbContext db, ICurrentUser user, IAuditWriter audit, TimeProvider time, WoQueries queries, NotificationEmitter notify)
+public sealed class ReleaseWorkOrderHandler(GmsDbContext db, ICurrentUser user, IAuditWriter audit, TimeProvider time, AppTimeZone zone, WoQueries queries, NotificationEmitter notify)
 {
     public async Task<WoDto> HandleAsync(Guid id, WoActionRequest request, CancellationToken ct)
     {
@@ -119,7 +121,9 @@ public sealed class ReleaseWorkOrderHandler(GmsDbContext db, ICurrentUser user, 
         var (wo, poLineIds) = await WoFlow.LoadLockedAsync(db, id, request.RowVersion, lockPoLines: true, ct);
         WoFlow.Require(wo, "Rilis", WoStatus.Draft);
 
-        var evaluation = await WoRelease.EvaluateAsync(db, wo, ct);
+        // Versi tarif ditentukan SEKALI (tanggal rilis) untuk pemeriksaan kesiapan dan snapshot (ADR-017, AC-WO-E01/E02).
+        var version = await EffectiveTariffs.CurrentAsync(db, wo.FgId, zone.Today(time), ct);
+        var evaluation = await WoRelease.EvaluateAsync(db, wo, version, ct);
         var failed = evaluation.Checks.Where(c => !c.Ok).ToList();
         if (failed.Count > 0)
         {
@@ -155,13 +159,15 @@ public sealed class ReleaseWorkOrderHandler(GmsDbContext db, ICurrentUser user, 
         var poLines = await db.PoLines.AsNoTracking().Where(l => poLineIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
         var sizeIds = poLines.Values.Select(l => l.SizeId).Distinct().ToList();
         var sizeCodes = await db.Sizes.AsNoTracking().Where(s => sizeIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code, ct);
-        var tariffs = await db.FgTariffs.AsNoTracking().Where(t => t.FgId == wo.FgId && sizeIds.Contains(t.SizeId)).ToListAsync(ct);
-        var seqByProcess = steps.ToDictionary(s => s.Id, s => s.Seq);
-        foreach (var tariff in tariffs.Where(t => seqByProcess.ContainsKey(t.ProcessId)))
+        var seqByProcess = steps.Where(s => s.Type == ProcessType.Internal).ToDictionary(s => s.Id, s => s.Seq);
+        var tariffs = (await EffectiveTariffs.TariffsAsync(db, version?.Id, ct))
+            .Where(t => seqByProcess.ContainsKey(t.Key.ProcessId) && sizeIds.Contains(t.Key.SizeId))
+            .ToList();
+        foreach (var ((processId, sizeId), rate) in tariffs)
         {
             db.WoTariffSnapshots.Add(new WoTariffSnapshot
             {
-                WoId = wo.Id, Seq = seqByProcess[tariff.ProcessId], SizeId = tariff.SizeId, SizeCode = sizeCodes[tariff.SizeId], Rate = tariff.Rate,
+                WoId = wo.Id, Seq = seqByProcess[processId], SizeId = sizeId, SizeCode = sizeCodes[sizeId], Rate = rate,
             });
         }
 
@@ -180,7 +186,7 @@ public sealed class ReleaseWorkOrderHandler(GmsDbContext db, ICurrentUser user, 
         WoFlow.Transition(db, wo, WoStatus.Released, reason, now, user.Id);
         await notify.WoReleasedAsync(wo, ct);
         audit.Add(AuditEvents.WoReleased, "WorkOrder", id.ToString(), new { status = "Draft" },
-            new { status = "Released", routingSteps = steps.Count, tariffCells = tariffs.Count(t => seqByProcess.ContainsKey(t.ProcessId)) });
+            new { status = "Released", routingSteps = steps.Count, tariffCells = tariffs.Count, costing = version?.Code });
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

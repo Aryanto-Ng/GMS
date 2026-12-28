@@ -25,7 +25,7 @@ public sealed class FgHandler(MasterContext ctx) : MasterCrudHandler<Fg, FgListI
             e.Id, e.Code, e.Name, e.Kind, e.CustomerId,
             Db.Customers.Where(c => c.Id == e.CustomerId).Select(c => c.Name).FirstOrDefault(),
             e.Notes, e.IsActive, false,
-            Db.PoLines.Any(l => l.FgId == e.Id) || Db.WorkOrders.Any(w => w.FgId == e.Id) || Db.StockBalances.Any(s => s.FgId == e.Id),
+            Db.PoLines.Any(l => l.FgId == e.Id) || Db.WorkOrders.Any(w => w.FgId == e.Id) || Db.StockBalances.Any(s => s.FgId == e.Id) || Db.Costings.Any(c => c.FgId == e.Id),
             e.RowVersion);
 
     protected override string? GetCode(SaveFgRequest request) => request.Code;
@@ -50,11 +50,11 @@ public sealed class FgHandler(MasterContext ctx) : MasterCrudHandler<Fg, FgListI
 
         if (query is FgListQuery { ReadyOnly: true })
         {
-            set = set.Where(FgReadiness.IsReady(Db));
+            set = set.Where(FgReadiness.IsReady(Db, Ctx.Today));
         }
 
         var page = await ApplySort(set, query.Sort).Select(ListSelector).ToPagedAsync(query.Page, query.PageSize, ct);
-        var ready = await FgReadiness.ReadyIdsAsync(Db, page.Items.Select(i => i.Id).ToList(), ct);
+        var ready = await FgReadiness.ReadyIdsAsync(Db, page.Items.Select(i => i.Id).ToList(), Ctx.Today, ct);
         var items = page.Items.Select(i => i with { IsReady = ready.Contains(i.Id) }).ToList();
         return page with { Items = items };
     }
@@ -62,7 +62,7 @@ public sealed class FgHandler(MasterContext ctx) : MasterCrudHandler<Fg, FgListI
     public override async Task<FgDto> GetAsync(Guid id, CancellationToken ct)
     {
         var dto = await base.GetAsync(id, ct);
-        var ready = await FgReadiness.ReadyIdsAsync(Db, [id], ct);
+        var ready = await FgReadiness.ReadyIdsAsync(Db, [id], Ctx.Today, ct);
         return dto with { IsReady = ready.Contains(id) };
     }
 
@@ -94,7 +94,8 @@ public sealed class FgHandler(MasterContext ctx) : MasterCrudHandler<Fg, FgListI
         await Db.PoLines.AnyAsync(l => l.FgId == entity.Id, ct)
         || await Db.WorkOrders.AnyAsync(w => w.FgId == entity.Id, ct)
         || await Db.StockBalances.AnyAsync(s => s.FgId == entity.Id, ct)
-        || await Db.StockLedger.AnyAsync(s => s.FgId == entity.Id, ct);
+        || await Db.StockLedger.AnyAsync(s => s.FgId == entity.Id, ct)
+        || await Db.Costings.AnyAsync(c => c.FgId == entity.Id, ct); // kode costing memuat kode FG
 
     /// <summary>AC-MD-18: FG dengan PO atau WO terbuka tidak dapat dinonaktifkan.</summary>
     protected override async Task CheckCanDeactivateAsync(Fg entity, CancellationToken ct)

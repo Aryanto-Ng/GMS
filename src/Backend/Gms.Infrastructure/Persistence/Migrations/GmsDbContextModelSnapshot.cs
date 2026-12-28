@@ -1309,35 +1309,6 @@ namespace Gms.Infrastructure.Persistence.Migrations
                     b.ToTable("fg_sizes", (string)null);
                 });
 
-            modelBuilder.Entity("Gms.Domain.Master.FgTariff", b =>
-                {
-                    b.Property<Guid>("FgId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("fg_id");
-
-                    b.Property<Guid>("ProcessId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("process_id");
-
-                    b.Property<Guid>("SizeId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("size_id");
-
-                    b.Property<decimal>("Rate")
-                        .HasPrecision(18, 5)
-                        .HasColumnType("numeric(18,5)")
-                        .HasColumnName("rate");
-
-                    b.HasKey("FgId", "ProcessId", "SizeId");
-
-                    b.HasIndex("FgId", "SizeId");
-
-                    b.ToTable("fg_tariffs", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_fg_tariffs_rate", "rate > 0");
-                        });
-                });
-
             modelBuilder.Entity("Gms.Domain.Master.Material", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3544,28 +3515,6 @@ namespace Gms.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Gms.Domain.Master.FgTariff", b =>
-                {
-                    b.HasOne("Gms.Domain.Master.Fg", null)
-                        .WithMany("Tariffs")
-                        .HasForeignKey("FgId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Gms.Domain.Master.FgRoutingStep", null)
-                        .WithMany()
-                        .HasForeignKey("FgId", "ProcessId")
-                        .HasPrincipalKey("FgId", "ProcessId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Gms.Domain.Master.FgSize", null)
-                        .WithMany()
-                        .HasForeignKey("FgId", "SizeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Gms.Domain.Master.Material", b =>
                 {
                     b.HasOne("Gms.Domain.Master.MaterialCategory", null)
@@ -3891,8 +3840,6 @@ namespace Gms.Infrastructure.Persistence.Migrations
                     b.Navigation("RoutingSteps");
 
                     b.Navigation("Sizes");
-
-                    b.Navigation("Tariffs");
                 });
 
             modelBuilder.Entity("Gms.Domain.Production.OutputEntry", b =>

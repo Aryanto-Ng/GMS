@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gms.Api.Security;
+using Gms.Domain.Costings;
 using Gms.Domain.Deliveries;
 using Gms.Domain.Inventory;
 using Gms.Domain.Notifications;
@@ -127,6 +128,39 @@ public sealed class NotificationEmitter(
     public Task PoCancelledAsync(PurchaseOrder po, int releasedQty, CancellationToken ct) =>
         PublishAsync("NE-08", $"NE-08:{po.Id}", NotificationTargetKind.PurchaseOrder, po.Id.ToString(), user.Id,
             new Dictionary<string, string> { ["code"] = po.Code, ["releasedQty"] = releasedQty.ToString(Inv) }, ct);
+
+    /// <summary>NE-13 Costing diajukan: semua pemegang izin Approve.</summary>
+    public async Task CostingSubmittedAsync(Costing costing, string fgCode, CancellationToken ct)
+    {
+        var submitter = await db.Users.AsNoTracking().Where(u => u.Id == user.Id).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? string.Empty;
+        await PublishAsync("NE-13", $"NE-13:{costing.Id}:{Stamp}", NotificationTargetKind.Costing, costing.Code, user.Id,
+            new Dictionary<string, string>
+            {
+                ["code"] = costing.Code, ["fg"] = fgCode, ["submitter"] = submitter,
+                ["effectiveDate"] = costing.EffectiveDate?.ToString("yyyy-MM-dd", Inv) ?? string.Empty,
+            }, ct);
+    }
+
+    /// <summary>NE-14 Costing disetujui: hanya pengaju (AC-NT-E01).</summary>
+    public Task CostingApprovedAsync(Costing costing, string fgCode, CancellationToken ct) =>
+        ToSubmitterAsync("NE-14", $"NE-14:{costing.Id}", costing,
+            new Dictionary<string, string>
+            {
+                ["code"] = costing.Code, ["fg"] = fgCode,
+                ["effectiveDate"] = costing.EffectiveDate?.ToString("yyyy-MM-dd", Inv) ?? string.Empty,
+            }, ct);
+
+    /// <summary>NE-15 Costing ditolak: hanya pengaju.</summary>
+    public Task CostingRejectedAsync(Costing costing, string fgCode, CancellationToken ct) =>
+        ToSubmitterAsync("NE-15", $"NE-15:{costing.Id}:{Stamp}", costing,
+            new Dictionary<string, string> { ["code"] = costing.Code, ["fg"] = fgCode }, ct);
+
+    private Task ToSubmitterAsync(string type, string key, Costing costing, Dictionary<string, string> p, CancellationToken ct) =>
+        publisher.PublishAsync(
+            new NotificationEvent(type, key, p, new NotificationTarget(NotificationTargetKind.Costing, costing.Code), user.Id)
+            {
+                RecipientUserId = costing.SubmittedBy,
+            }, ct);
 
     /// <summary>NE-09 Akun terkunci. Pelaku = sistem (bukan pengguna yang terkunci), sehingga Administrator tetap menerima.</summary>
     public Task AccountLockedAsync(AppUser locked, CancellationToken ct) =>

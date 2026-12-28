@@ -190,98 +190,35 @@ public sealed class FgStructureTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Tarif_5_digit_desimal_tersimpan_dan_kembali_persis()
-    {
-        var setup = await H.NewReadyFgAsync(fillTariffs: false);
-
-        var saved = (await H.PutTariffsAsync(setup.Fg.Id,
-            [new TariffCell(setup.Cut.Id, setup.Small.Id, 1250.12345m), new TariffCell(setup.Sew.Id, setup.Small.Id, 0.00001m)]))
-            .Ok().As<FgTariffGridDto>();
-
-        Assert.Equal(1250.12345m, saved.Cells.Single(c => c.ProcessId == setup.Cut.Id && c.SizeId == setup.Small.Id).Rate);
-        Assert.Equal(0.00001m, saved.Cells.Single(c => c.ProcessId == setup.Sew.Id && c.SizeId == setup.Small.Id).Rate);
-    }
-
-    [Theory]
-    [InlineData("0", "lebih dari 0")]
-    [InlineData("-5", "lebih dari 0")]
-    [InlineData("1.123456", "5 digit")]
-    [InlineData("100000000", "terlalu besar")]
-    public async Task Tarif_tidak_valid_ditolak_dengan_pesan_per_sel(string rate, string messagePart)
-    {
-        var setup = await H.NewReadyFgAsync(fillTariffs: false);
-        var rowVersion = await H.FgRowVersionAsync(setup.Fg.Id);
-        var json = $$"""{"cells":[{"processId":"{{setup.Cut.Id}}","sizeId":"{{setup.Small.Id}}","rate":{{rate}}}],"rowVersion":{{rowVersion}}}""";
-
-        var response = await H.Api.PutAsync($"{Base}/{setup.Fg.Id}/tariffs", json, H.AdminToken);
-
-        var problem = ProblemAssert.Is(response, HttpStatusCode.UnprocessableEntity, ProblemTypes.ValidationFailed);
-        Assert.Contains(problem.Errors!["cells[0].rate"], m => m.Contains(messagePart, StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public async Task Tarif_hanya_untuk_langkah_Internal_dan_size_berlaku_serta_tanpa_sel_ganda()
-    {
-        var setup = await H.NewReadyFgAsync(fillTariffs: false);
-        var foreignSize = await H.NewSizeAsync();
-
-        var vendorCell = await H.PutTariffsAsync(setup.Fg.Id, [new TariffCell(setup.Emb.Id, setup.Small.Id, 100m)]);
-        Assert.Contains("cells[0].processId", ProblemAssert.Is(vendorCell, HttpStatusCode.UnprocessableEntity, ProblemTypes.ValidationFailed).Errors!.Keys);
-
-        var badSize = await H.PutTariffsAsync(setup.Fg.Id, [new TariffCell(setup.Cut.Id, foreignSize.Id, 100m)]);
-        Assert.Contains("cells[0].sizeId", ProblemAssert.Is(badSize, HttpStatusCode.UnprocessableEntity, ProblemTypes.ValidationFailed).Errors!.Keys);
-
-        var duplicate = await H.PutTariffsAsync(setup.Fg.Id,
-            [new TariffCell(setup.Cut.Id, setup.Small.Id, 100m), new TariffCell(setup.Cut.Id, setup.Small.Id, 200m)]);
-        Assert.Contains("cells[1].rate", ProblemAssert.Is(duplicate, HttpStatusCode.UnprocessableEntity, ProblemTypes.ValidationFailed).Errors!.Keys);
-
-        // Tidak ada yang tersimpan.
-        Assert.All((await H.GetGridAsync(setup.Fg.Id)).Cells, c => Assert.Null(c.Rate));
-    }
-
-    [Fact]
-    public async Task Tarif_sebagian_tidak_mengubah_sel_lain_dan_nilai_kosong_menghapus_tarif()
+    public async Task Grid_tarif_hanya_baca_menampilkan_versi_berlaku_dan_penanda_terjadwal()
     {
         var setup = await H.NewReadyFgAsync();
-        var before = await H.GetGridAsync(setup.Fg.Id);
-        var untouched = before.Cells.Single(c => c.ProcessId == setup.Sew.Id && c.SizeId == setup.Medium.Id).Rate;
+        await H.SetTariffsAsync(setup.Fg.Id, [new TariffCell(setup.Cut.Id, setup.Small.Id, 1250.12345m)]);
 
-        var result = (await H.PutTariffsAsync(setup.Fg.Id,
-            [new TariffCell(setup.Cut.Id, setup.Small.Id, 777m), new TariffCell(setup.Cut.Id, setup.Medium.Id, null)])).Ok().As<FgTariffGridDto>();
+        var grid = await H.GetGridAsync(setup.Fg.Id);
 
-        Assert.Equal(777m, result.Cells.Single(c => c.ProcessId == setup.Cut.Id && c.SizeId == setup.Small.Id).Rate);
-        Assert.Null(result.Cells.Single(c => c.ProcessId == setup.Cut.Id && c.SizeId == setup.Medium.Id).Rate);
-        Assert.Equal(untouched, result.Cells.Single(c => c.ProcessId == setup.Sew.Id && c.SizeId == setup.Medium.Id).Rate);
-        Assert.False((await H.GetFgAsync(setup.Fg.Id)).IsReady, "menghapus tarif membuat FG belum siap");
+        Assert.Equal(1250.12345m, grid.Cells.Single(c => c.ProcessId == setup.Cut.Id && c.SizeId == setup.Small.Id).Rate);
+        Assert.StartsWith("CST-", grid.EffectiveCostingCode);
+        Assert.NotNull(grid.EffectiveDate);
+        Assert.Null(grid.ScheduledCostingCode);
+        // Rute simpan tarif sudah dihapus (AC-MD-E01).
+        var put = await H.Api.PutAsync($"{Base}/{setup.Fg.Id}/tariffs", new { cells = Array.Empty<TariffCell>(), rowVersion = 1 }, H.AdminToken);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, put.Status);
     }
 
     [Fact]
-    public async Task Dua_penyunting_tarif_bersamaan_penyimpan_kedua_mendapat_409()
+    public async Task Menghapus_size_bertarif_butuh_konfirmasi_dan_riwayat_costing_tetap_utuh()
     {
         var setup = await H.NewReadyFgAsync();
-        var rowVersion = await H.FgRowVersionAsync(setup.Fg.Id);
 
-        (await H.PutTariffsAsync(setup.Fg.Id, [new TariffCell(setup.Cut.Id, setup.Small.Id, 11m)], rowVersion)).Ok();
-        var stale = await H.PutTariffsAsync(setup.Fg.Id, [new TariffCell(setup.Cut.Id, setup.Small.Id, 22m)], rowVersion);
-
-        ProblemAssert.Is(stale, HttpStatusCode.Conflict, ProblemTypes.ConcurrencyConflict);
-    }
-
-    [Fact]
-    public async Task Perubahan_tarif_tercatat_di_audit_dengan_nilai_lama_dan_baru_dan_tarif_terhapus_terekam()
-    {
-        var setup = await H.NewReadyFgAsync();
-        var oldRate = (await H.GetGridAsync(setup.Fg.Id)).Cells.Single(c => c.ProcessId == setup.Cut.Id && c.SizeId == setup.Small.Id).Rate;
-        (await H.PutTariffsAsync(setup.Fg.Id, [new TariffCell(setup.Cut.Id, setup.Small.Id, 4321.5m)])).Ok();
+        var withoutConfirm = await H.PutSizesAsync(setup.Fg.Id, [setup.Small.Id]);
+        Assert.Equal(ProblemCodes.FgSizeHasTariffs,
+            ProblemAssert.Is(withoutConfirm, HttpStatusCode.Conflict, ProblemTypes.RuleViolation).Code);
         (await H.PutSizesAsync(setup.Fg.Id, [setup.Small.Id], confirm: true)).Ok();
 
+        Assert.True((await H.GetFgAsync(setup.Fg.Id)).IsReady);
         await using var db = H.CreateDbContext();
-        var tariffAudit = await db.Database
-            .SqlQuery<string>($"SELECT new_value::text AS \"Value\" FROM audit_logs WHERE event_type = 'FgTariffsChanged' AND target_id = {setup.Fg.Id.ToString()} ORDER BY id DESC LIMIT 1")
-            .SingleAsync();
-        Assert.Contains("4321.5", tariffAudit);
-        Assert.Contains(oldRate!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture).Split('.')[0], tariffAudit);
-
+        Assert.Equal(4, await db.CostingCells.CountAsync(c => db.Costings.Any(v => v.Id == c.CostingId && v.FgId == setup.Fg.Id)));
         var sizeAudit = await db.Database
             .SqlQuery<string>($"SELECT new_value::text AS \"Value\" FROM audit_logs WHERE event_type = 'FgSizesChanged' AND target_id = {setup.Fg.Id.ToString()} ORDER BY id DESC LIMIT 1")
             .SingleAsync();
@@ -304,7 +241,7 @@ public sealed class FgStructureTests(ApiFixture fixture)
         var missing = await H.GetReadinessAsync(setup.Fg.Id);
         Assert.False(missing.IsReady);
         Assert.Equal(4, missing.Items.Count(i => i.Code == "fg.tariffs" && !i.Ok));
-        Assert.Contains(missing.Items, i => i.Message == $"Tarif {setup.Cut.Name} untuk size {setup.Small.Code} belum diisi.");
+        Assert.Contains(missing.Items, i => i.Message == $"Tarif {setup.Cut.Name} untuk size {setup.Small.Code}: belum ada costing yang disetujui.");
 
         await H.FillAllTariffsAsync(setup.Fg.Id);
         var ready = await H.GetReadinessAsync(setup.Fg.Id);
@@ -345,20 +282,24 @@ public sealed class FgStructureTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Salin_ke_FG_kosong_tanpa_konfirmasi_menghasilkan_routing_dan_tarif_yang_cocok()
+    public async Task Salin_ke_FG_kosong_menyalin_routing_saja_bila_sumber_tanpa_waktu_standar()
     {
         var source = await H.NewReadyFgAsync();
         var target = await H.NewFgAsync();
         (await H.PutSizesAsync(target.Id, [source.Small.Id, source.Medium.Id])).Ok();
 
+        var preview = (await H.Api.PostAsync($"{Base}/{target.Id}/copy-from/preview",
+            new CopyFgRequest(source.Fg.Id), H.AdminToken)).Ok().As<CopyFgPreviewDto>();
         var copied = (await H.Api.PostAsync($"{Base}/{target.Id}/copy-from", new CopyFgRequest(source.Fg.Id), H.AdminToken)).Ok().As<FgDto>();
 
-        Assert.True(copied.IsReady);
-        var sourceGrid = await H.GetGridAsync(source.Fg.Id);
+        Assert.Null(preview.SourceCostingCode);
+        Assert.Contains("waktu standar", preview.CostingSkippedReason);
+        Assert.False(copied.IsReady);
         var targetGrid = await H.GetGridAsync(target.Id);
-        Assert.Equal(sourceGrid.InternalSteps.Select(s => s.ProcessId), targetGrid.InternalSteps.Select(s => s.ProcessId));
-        Assert.Equal(sourceGrid.Cells.Select(c => (c.ProcessId, c.SizeId, c.Rate)).OrderBy(c => c.ProcessId).ThenBy(c => c.SizeId),
-            targetGrid.Cells.Select(c => (c.ProcessId, c.SizeId, c.Rate)).OrderBy(c => c.ProcessId).ThenBy(c => c.SizeId));
+        Assert.Equal([source.Cut.Id, source.Sew.Id], targetGrid.InternalSteps.Select(s => s.ProcessId));
+        Assert.All(targetGrid.Cells, c => Assert.Null(c.Rate));
+        await using var db = H.CreateDbContext();
+        Assert.False(await db.Costings.AnyAsync(c => c.FgId == target.Id));
     }
 
     [Fact]
@@ -403,13 +344,9 @@ public sealed class FgStructureTests(ApiFixture fixture)
         ProblemAssert.Is(await H.Api.GetAsync($"{Base}/{setup.Fg.Id}/routing", fgEditOnly.Token), HttpStatusCode.Forbidden, ProblemTypes.Forbidden);
         Assert.True((await H.Api.GetAsync($"{Base}/{setup.Fg.Id}/sizes", fgEditOnly.Token)).IsSuccess);
 
-        // Tarif.View boleh melihat tetapi tidak mengubah; tanpa Tarif.Edit penyimpanan ditolak.
         Assert.True((await H.Api.GetAsync($"{Base}/{setup.Fg.Id}/tariffs", tariffView.Token)).IsSuccess);
-        var save = await H.Api.PutAsync($"{Base}/{setup.Fg.Id}/tariffs",
-            new SaveTariffsRequest([new TariffCell(setup.Cut.Id, setup.Small.Id, 1m)], await H.FgRowVersionAsync(setup.Fg.Id)), tariffView.Token);
-        ProblemAssert.Is(save, HttpStatusCode.Forbidden, ProblemTypes.Forbidden);
 
-        // Salin butuh Routing.Edit DAN Tarif.Edit.
+        // Salin butuh Routing.Edit.
         var copy = await H.Api.PostAsync($"{Base}/{setup.Fg.Id}/copy-from/preview", new CopyFgRequest(setup.Fg.Id), fgEditOnly.Token);
         ProblemAssert.Is(copy, HttpStatusCode.Forbidden, ProblemTypes.Forbidden);
     }

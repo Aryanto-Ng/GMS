@@ -1,3 +1,5 @@
+using Gms.Shared.Security;
+using Gms.Shared.Costings;
 using System.Linq.Expressions;
 using System.Text.RegularExpressions;
 using Gms.Api.Common;
@@ -310,8 +312,17 @@ public sealed class ProcessHandler(MasterContext ctx)
     protected override string Label => "Proses";
     protected override int MaxCodeLength => 30;
     protected override Expression<Func<Process, ProcessDto>> ListSelector => DetailSelector;
-    protected override Expression<Func<Process, ProcessDto>> DetailSelector =>
-        e => new ProcessDto(e.Id, e.Code, e.Name, e.Type, e.IsActive, Db.FgRoutingSteps.Any(s => s.ProcessId == e.Id), e.RowVersion);
+    protected override Expression<Func<Process, ProcessDto>> DetailSelector
+    {
+        get
+        {
+            var showRate = Ctx.User.HasPermission(Permissions.Costing.View);
+            return e => new ProcessDto(e.Id, e.Code, e.Name, e.Type, e.IsActive, Db.FgRoutingSteps.Any(s => s.ProcessId == e.Id), e.RowVersion)
+            {
+                DefaultRatePerSecond = showRate ? e.DefaultRatePerSecond : null,
+            };
+        }
+    }
 
     protected override string? GetCode(SaveProcessRequest request) => request.Code;
     protected override uint GetRowVersion(SaveProcessRequest request) => request.RowVersion;
@@ -329,15 +340,62 @@ public sealed class ProcessHandler(MasterContext ctx)
             throw ProblemException.Rule(ProblemCodes.ProcessTypeLocked,
                 "Tipe proses tidak dapat diubah karena sudah dipakai pada routing.");
         }
+
+        ValidateDefaultRate(request, existing, errors);
+    }
+
+    /// <summary>AC-MD-E03: rate bawaan hanya boleh diubah pemegang Costing.Edit; hanya untuk proses Internal.</summary>
+    private void ValidateDefaultRate(SaveProcessRequest request, Process? existing, ErrorBag errors)
+    {
+        if (request.DefaultRatePerSecond is not { } rate)
+        {
+            return;
+        }
+
+        if (!Ctx.User.HasPermission(Permissions.Costing.Edit))
+        {
+            if (rate != existing?.DefaultRatePerSecond)
+            {
+                throw ProblemException.Forbidden("Mengubah rate per detik bawaan memerlukan izin mengubah costing.");
+            }
+
+            return;
+        }
+
+        if (request.Type != ProcessType.Internal)
+        {
+            errors.Add("defaultRatePerSecond", "Rate per detik bawaan hanya untuk proses Internal.");
+        }
+        else if (rate <= 0)
+        {
+            errors.Add("defaultRatePerSecond", "Rate per detik harus lebih dari 0.");
+        }
+        else if (decimal.Round(rate, CostingLimits.RateDecimals) != rate)
+        {
+            errors.Add("defaultRatePerSecond", $"Rate per detik maksimal {CostingLimits.RateDecimals} digit di belakang koma.");
+        }
+        else if (rate > CostingLimits.MaxRatePerSecond)
+        {
+            errors.Add("defaultRatePerSecond", "Rate per detik terlalu besar.");
+        }
     }
 
     protected override void Apply(SaveProcessRequest request, Process entity)
     {
         entity.Name = request.Name.Trim();
         entity.Type = request.Type;
+        if (request.Type != ProcessType.Internal)
+        {
+            entity.DefaultRatePerSecond = null;
+        }
+        else if (Ctx.User.HasPermission(Permissions.Costing.Edit))
+        {
+            entity.DefaultRatePerSecond = request.DefaultRatePerSecond;
+        }
     }
 
-    protected override object Snapshot(Process entity) => new { entity.Code, entity.Name, type = entity.Type.ToString(), entity.IsActive };
+    protected override object Snapshot(Process entity) =>
+        new { entity.Code, entity.Name, type = entity.Type.ToString(), entity.IsActive, entity.DefaultRatePerSecond };
 
     protected override async Task<bool> IsCodeUsedAsync(Process entity, CancellationToken ct) =>
         await IsInRoutingAsync(entity, ct) || await Db.Workers.AnyAsync(w => w.MainProcessId == entity.Id, ct);

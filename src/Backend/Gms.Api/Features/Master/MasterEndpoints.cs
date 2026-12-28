@@ -41,6 +41,9 @@ public static class MasterEndpoints
 
         MapFgStructure(app);
         MapImport(app);
+        MapExport(app, "fgs", MasterExportEntity.Fgs, Permissions.MasterData.FG.Export);
+        MapExport(app, "customers", MasterExportEntity.Customers, Permissions.MasterData.Customer.Export);
+        MapExport(app, "processes", MasterExportEntity.Processes, Permissions.MasterData.Process.Export);
     }
 
     private static void MapCrud<THandler, TList, TDetail, TSave>(
@@ -123,19 +126,33 @@ public static class MasterEndpoints
 
         group.MapGet("/tariffs", async (Guid id, [FromServices] FgStructureHandler h, CancellationToken ct) =>
             Results.Ok(await h.GetTariffsAsync(id, ct))).RequirePermission(Permissions.MasterData.Tarif.View);
-        group.MapPut("/tariffs", async (Guid id, SaveTariffsRequest request, [FromServices] FgStructureHandler h, CancellationToken ct) =>
-            Results.Ok(await h.SaveTariffsAsync(id, request, ct))).RequirePermission(Permissions.MasterData.Tarif.Edit);
 
         group.MapGet("/readiness", async (Guid id, [FromServices] FgStructureHandler h, CancellationToken ct) =>
             Results.Ok(await h.GetReadinessAsync(id, ct))).RequirePermission(Permissions.MasterData.FG.View);
 
-        // Salin routing + tarif butuh kedua hak akses (AC-MD-27).
+        // Menyalin routing (AC-MD-E04); draft costing hanya dibuat bila pemanggil punya Costing.Create.
         group.MapPost("/copy-from/preview", async (Guid id, CopyFgRequest request, [FromServices] FgStructureHandler h, CancellationToken ct) =>
             Results.Ok(await h.PreviewCopyAsync(id, request, ct)))
-            .RequirePermission(Permissions.MasterData.Routing.Edit).RequirePermission(Permissions.MasterData.Tarif.Edit);
+            .RequirePermission(Permissions.MasterData.Routing.Edit);
         group.MapPost("/copy-from", async (Guid id, CopyFgRequest request, [FromServices] FgStructureHandler h, CancellationToken ct) =>
             Results.Ok(await h.CopyFromAsync(id, request, ct)))
-            .RequirePermission(Permissions.MasterData.Routing.Edit).RequirePermission(Permissions.MasterData.Tarif.Edit);
+            .RequirePermission(Permissions.MasterData.Routing.Edit);
+    }
+
+    private static void MapExport(IEndpointRouteBuilder app, string route, MasterExportEntity entity, string permission)
+    {
+        app.MapGet($"{Base}/{route}/export", async (
+                string? q, string? sort, string? status, bool? readyOnly, [FromServices] MasterExportHandler h, CancellationToken ct) =>
+            {
+                ActiveFilter filter = ActiveFilter.Active;
+                if (!string.IsNullOrWhiteSpace(status) && !Enum.TryParse(status, ignoreCase: true, out filter) | !Enum.IsDefined(filter))
+                {
+                    return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Nilai status tidak valid.", detail: "Gunakan active, inactive, atau all.");
+                }
+
+                var file = await h.ExportAsync(entity, new FgListQuery { Q = q, Sort = sort, Status = filter, ReadyOnly = readyOnly ?? false }, ct);
+                return Results.File(file.Bytes, file.ContentType, file.FileName);
+            }).WithTags("Master Data - Ekspor").RequirePermission(permission);
     }
 
     private static void MapImport(IEndpointRouteBuilder app)

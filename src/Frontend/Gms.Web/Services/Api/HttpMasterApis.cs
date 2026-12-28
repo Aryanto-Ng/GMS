@@ -62,7 +62,6 @@ public sealed class HttpFgApi(GmsApiClient client) : HttpMasterCrud<FgListItem, 
 
     public Task<FgTariffGridDto> GetTariffsAsync(Guid fgId, CancellationToken ct = default) => _client.GetAsync<FgTariffGridDto>($"{Base(fgId)}/tariffs", ct);
 
-    public Task<FgTariffGridDto> SaveTariffsAsync(Guid fgId, SaveTariffsRequest request, CancellationToken ct = default) => _client.PutAsync<FgTariffGridDto>($"{Base(fgId)}/tariffs", request, ct);
 
     public Task<FgReadinessDto> GetReadinessAsync(Guid fgId, CancellationToken ct = default) => _client.GetAsync<FgReadinessDto>($"{Base(fgId)}/readiness", ct);
 

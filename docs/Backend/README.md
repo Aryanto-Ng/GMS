@@ -137,6 +137,17 @@ Kontrak: `Gms.Shared.Notifications` (katalog 16 jenis). Keputusan: ADR-016. Skem
 - **Tes:** `Notifications/NotificationTests` (katalog, seeder, pengaturan, penyajian, pemeriksaan terjadwal, konkurensi, retensi) dan `NotificationWiringTests` (alur bisnis nyata). Uji mutasi: pelaku tidak dikecualikan, izin sumber tidak diperiksa saat penyajian, NE-01 tidak diterbitkan: semuanya tertangkap.
 - **Infrastruktur tes:** container PostgreSQL tes memakai `max_connections=600` (banyak host terisolasi hidup bersamaan; bawaan 100 menghabiskan koneksi).
 
+## Pola Costing (`Features/Costings`, ADR-017)
+
+- **Satu sumber tarif:** `costing_cells`. Versi berlaku pada tanggal D = costing Approved dengan `effective_date` terbesar `<= D` (zona `App:TimeZone`). Selalu lewat `EffectiveTariffs`; jangan menulis kueri sendiri.
+- **Tentukan versi sekali per transaksi** (rilis WO: `CurrentAsync`, lalu `TariffsAsync`), agar pergantian tanggal di tengah proses tidak mencampur versi.
+- **Semua transisi mengunci baris FG** (`RowLocks.LockFgsAsync`); satu FG hanya boleh punya satu versi terbuka (Draft/PendingApproval/Rejected).
+- **Tarif dihitung server** (`CostingMath`: rate × detik × (1 + adj/100), 5 desimal, AwayFromZero). Klien tidak pernah mengirim tarif.
+- **Riwayat tidak ber-FK ke routing/size:** menghapus step atau size tidak mengubah costing lama.
+- Status tampilan Scheduled/Active/Superseded dihitung saat baca, tidak disimpan.
+- Migrasi `CostingCutover` memindahkan `fg_tariffs` menjadi `fg_tariffs_legacy`. `Down` menghapus costing hasil migrasi agar `Up` dapat diulang.
+- Tes yang butuh tarif memakai `SetTariffsAsync` (`Infrastructure/MasterHelpers.cs`); tes Costing memakai `CostingHelpers`.
+
 ## Jebakan yang Sudah Ditemukan (jangan diulang)
 
 1. **Urutkan sebelum proyeksi DTO.** `OrderBy(x => x.Seq)` pada hasil `new SomeDto(...)` tidak dapat diterjemahkan EF (500). Pola yang benar: `Join → proyeksi anonim → OrderBy → Select(new Dto(...))`.

@@ -1,6 +1,7 @@
 using Gms.Api.Common;
 using Gms.Api.Security;
 using Gms.Infrastructure.Persistence;
+using Gms.Shared.Costings;
 using Gms.Shared.Dashboard;
 using Gms.Shared.Enums;
 using Gms.Shared.Security;
@@ -32,6 +33,9 @@ public sealed class DashboardQueries(GmsDbContext db, ICurrentUser user, AppTime
         DashboardWidgetIds.StockSummary => Permissions.StokFG.View,
         DashboardWidgetIds.PayrollPeriod => Permissions.Payroll.View,
         DashboardWidgetIds.Security => Permissions.AccessManagement.AuditLog.View,
+        DashboardWidgetIds.CostingPending => Permissions.Costing.Approve,
+        DashboardWidgetIds.CostingSummary => Permissions.Costing.View,
+        DashboardWidgetIds.CostingMine => Permissions.Costing.Submit,
         _ => null,
     };
 
@@ -56,6 +60,9 @@ public sealed class DashboardQueries(GmsDbContext db, ICurrentUser user, AppTime
             DashboardWidgetIds.UnhandedOver => await UnhandedOverAsync(ct),
             DashboardWidgetIds.StockSummary => await StockSummaryAsync(ct),
             DashboardWidgetIds.PayrollPeriod => await PayrollPeriodAsync(ct),
+            DashboardWidgetIds.CostingPending => await CostingPendingAsync(ct),
+            DashboardWidgetIds.CostingSummary => await CostingSummaryAsync(ct),
+            DashboardWidgetIds.CostingMine => await CostingMineAsync(ct),
             _ => await SecurityAsync(ct),
         };
     }
@@ -265,5 +272,58 @@ public sealed class DashboardQueries(GmsDbContext db, ICurrentUser user, AppTime
         var locked = await db.Users.AsNoTracking().CountAsync(u => u.IsActive && u.LockoutEnd != null && u.LockoutEnd > now, ct);
         var failed = await db.AuditLogs.AsNoTracking().CountAsync(a => a.EventType == "LoginFailed" && a.OccurredAt >= since, ct);
         return new SecurityWidget(locked, failed);
+    }
+
+    // ===== Costing (W-14 s.d. W-16) =====
+
+    private async Task<CostingPendingWidget> CostingPendingAsync(CancellationToken ct)
+    {
+        var pending = db.Costings.AsNoTracking().Where(c => c.Status == CostingStatus.PendingApproval);
+        var oldest = await pending.OrderBy(c => c.SubmittedAt).Take(TopN)
+            .Join(db.Fgs, c => c.FgId, f => f.Id, (c, f) => new { c.Id, c.Code, FgCode = f.Code, c.Status, c.SubmittedAt })
+            .OrderBy(x => x.SubmittedAt).ToListAsync(ct);
+        return new CostingPendingWidget(await pending.CountAsync(ct),
+            oldest.Select(x => new CostingWidgetItem(x.Id, x.Code, x.FgCode, x.Status, x.SubmittedAt!.Value)).ToList());
+    }
+
+    private async Task<CostingSummaryWidget> CostingSummaryAsync(CancellationToken ct)
+    {
+        var today = Today;
+        var costings = db.Costings.AsNoTracking();
+        var recent = await costings.OrderByDescending(c => c.UpdatedAt ?? c.CreatedAt).Take(TopN)
+            .Select(c => new
+            {
+                c.Id, c.Code, FgCode = db.Fgs.Where(f => f.Id == c.FgId).Select(f => f.Code).First(), c.Status,
+                Actor = db.Users.Where(u => u.Id == (c.UpdatedBy ?? c.CreatedBy)).Select(u => u.FullName).FirstOrDefault(),
+                At = c.UpdatedAt ?? c.CreatedAt,
+            })
+            .ToListAsync(ct);
+        return new CostingSummaryWidget(
+            await costings.CountAsync(c => c.Status == CostingStatus.Draft, ct),
+            await costings.CountAsync(c => c.Status == CostingStatus.PendingApproval, ct),
+            await costings.CountAsync(c => c.Status == CostingStatus.Rejected, ct),
+            await db.Fgs.CountAsync(f => f.IsActive && !db.Costings.Any(c => c.FgId == f.Id
+                && c.Status == CostingStatus.Approved && c.EffectiveDate <= today), ct),
+            recent.OrderByDescending(x => x.At)
+                .Select(x => new CostingActivityItem(x.Id, x.Code, x.FgCode, x.Status, x.Actor, x.At)).ToList());
+    }
+
+    private async Task<CostingMineWidget> CostingMineAsync(CancellationToken ct)
+    {
+        var me = user.Id;
+        var mine = db.Costings.AsNoTracking().Where(c => (c.CreatedBy == me || c.SubmittedBy == me)
+            && (c.Status == CostingStatus.Draft || c.Status == CostingStatus.PendingApproval || c.Status == CostingStatus.Rejected));
+        var items = await mine.OrderByDescending(c => c.UpdatedAt ?? c.CreatedAt).Take(TopN)
+            .Select(c => new
+            {
+                c.Id, c.Code, FgCode = db.Fgs.Where(f => f.Id == c.FgId).Select(f => f.Code).First(), c.Status,
+                At = c.UpdatedAt ?? c.CreatedAt,
+            })
+            .ToListAsync(ct);
+        return new CostingMineWidget(
+            await mine.CountAsync(c => c.Status == CostingStatus.Draft, ct),
+            await mine.CountAsync(c => c.Status == CostingStatus.PendingApproval, ct),
+            await mine.CountAsync(c => c.Status == CostingStatus.Rejected, ct),
+            items.OrderByDescending(x => x.At).Select(x => new CostingWidgetItem(x.Id, x.Code, x.FgCode, x.Status, x.At)).ToList());
     }
 }

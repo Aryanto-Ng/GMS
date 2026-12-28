@@ -19,8 +19,12 @@ public sealed class MasterContext(
     ICurrentUser user,
     IAuditWriter audit,
     TimeProvider time,
-    NumberSequences sequences)
+    NumberSequences sequences,
+    AppTimeZone zone)
 {
+    /// <summary>"Hari ini" menurut zona waktu aplikasi.</summary>
+    public DateOnly Today => zone.Today(Time);
+
     public GmsDbContext Db { get; } = db;
     public ICurrentUser User { get; } = user;
     public IAuditWriter Audit { get; } = audit;

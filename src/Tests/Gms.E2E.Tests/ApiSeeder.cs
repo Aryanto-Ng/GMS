@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gms.Shared.Costings;
 using Gms.Shared.Access;
 using Gms.Shared.Common;
 using Gms.Shared.CustomerPo;
@@ -116,15 +117,20 @@ public sealed class ApiSeeder
         var fg = await PostAsync<FgDto>("/api/v1/master/fgs", new SaveFgRequest(fgCode, "Kemeja Uji", "Kemeja", customer.Id, null));
         var sizes = await PutAsync<FgSizesDto>($"/api/v1/master/fgs/{fg.Id}/sizes", new SaveFgSizesRequest([sizeS.Id, sizeM.Id], false, fg.RowVersion));
         var routing = await PutAsync<FgRoutingDto>($"/api/v1/master/fgs/{fg.Id}/routing", new SaveRoutingRequest([cutting.Id, sewing.Id], false, sizes.RowVersion));
-        var cells = new List<TariffCell>();
-        foreach (var size in new[] { sizeS.Id, sizeM.Id })
-        {
-            cells.Add(new TariffCell(cutting.Id, size, 350m));
-            cells.Add(new TariffCell(sewing.Id, size, 2500m));
-        }
-
-        await PutAsync<FgTariffGridDto>($"/api/v1/master/fgs/{fg.Id}/tariffs", new SaveTariffsRequest(cells, routing.RowVersion));
+        await ApproveCostingAsync(fg.Id, new Dictionary<Guid, decimal> { [cutting.Id] = 70m, [sewing.Id] = 500m });
         return new BaseData(customer.Id, color.Id, sizeS.Id, sizeM.Id, cutting.Id, sewing.Id, worker.Id, fg.Id, fgCode, customer.Name);
+    }
+
+    /// <summary>Tarif FG lewat alur costing sungguhan: rate 5/detik × waktu standar (mis. 70 dtk = Rp 350).</summary>
+    private async Task ApproveCostingAsync(Guid fgId, IReadOnlyDictionary<Guid, decimal> secondsByProcess)
+    {
+        var draft = await PostAsync<CostingDetailDto>("/api/v1/costings", new CreateCostingRequest(fgId));
+        var lines = draft.Lines.Select(l => new SaveCostingLine(l.ProcessId, 5m, 0m,
+            draft.Sizes.Select(z => new SaveCostingCell(z.Id, secondsByProcess[l.ProcessId])).ToList())).ToList();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var saved = await PutAsync<CostingDetailDto>($"/api/v1/costings/{draft.Id}", new SaveCostingRequest(today, null, lines, draft.RowVersion));
+        var pending = await PostAsync<CostingDetailDto>($"/api/v1/costings/{draft.Id}/submit", new CostingActionRequest(saved.RowVersion));
+        await PostAsync<CostingDetailDto>($"/api/v1/costings/{draft.Id}/approve", new CostingActionRequest(pending.RowVersion));
     }
 
     /// <summary>PO Confirmed untuk data dasar: S dan M masing-masing 100 / 200 pcs.</summary>

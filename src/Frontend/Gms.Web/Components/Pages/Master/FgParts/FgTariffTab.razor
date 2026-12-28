@@ -1,10 +1,7 @@
+@using Gms.Web.Infrastructure.Format
 @inject IFgApi Fgs
-@inject ApiErrorHandler Errors
-@inject IGmsToast Toasts
 
-<UnsavedChangesGuard HasChanges="_dirty" />
-
-<AsyncContent T="FgTariffGridDto" Key="@($"{Fg.Id}|{_reload}")" Loader="LoadAsync" IsEmpty="g => g.Sizes.Count == 0 || (g.InternalSteps.Count == 0 && g.VendorSteps.Count == 0)">
+<AsyncContent T="FgTariffGridDto" Key="@Fg.Id.ToString()" Loader="LoadAsync" IsEmpty="g => g.Sizes.Count == 0 || (g.InternalSteps.Count == 0 && g.VendorSteps.Count == 0)">
     <EmptyContent>
         <EmptyState Title="Tarif muncul setelah routing dan Size Berlaku diisi"
                     Description="Susun Size Berlaku dan routing FG ini lebih dulu.">
@@ -13,21 +10,26 @@
         </EmptyState>
     </EmptyContent>
     <ChildContent Context="grid">
-        @if (_problem is not null && _problem.Errors is null)
+        <p class="gms-note"><GmsIcon Name="info-circle" />
+            @if (grid.EffectiveCostingCode is { } version)
+            {
+                <span>Tarif dari costing @version, berlaku sejak @IdFormat.Date(grid.EffectiveDate!.Value). Tarif hanya berubah lewat costing yang disetujui.</span>
+            }
+            else
+            {
+                <span>Belum ada costing yang disetujui dan berlaku untuk FG ini.</span>
+            }
+        </p>
+        @if (grid.ScheduledCostingCode is { } scheduled)
         {
-            <ProblemBanner Problem="_problem" OnReload="() => _reload++" />
-        }
-
-        @if (_problem?.Errors is not null && _cellErrors.Count == 0)
-        {
-            <FormSummary Errors="_problem.Errors" />
+            <p class="gms-warn" role="status"><GmsIcon Name="warning" /> Versi @scheduled terjadwal mulai @IdFormat.Date(grid.ScheduledDate!.Value).</p>
         }
 
         <section class="gms-card" aria-labelledby="tariff-title">
             <h2 id="tariff-title">Tarif per unit (Rp) — Proses Internal × Size</h2>
             @if (grid.InternalSteps.Count == 0)
             {
-                <p class="gms-note"><GmsIcon Name="info-circle" /> Tidak ada proses Internal pada routing; tidak ada tarif yang perlu diisi.</p>
+                <p class="gms-note"><GmsIcon Name="info-circle" /> Tidak ada proses Internal pada routing; tidak ada tarif.</p>
             }
             else
             {
@@ -38,7 +40,6 @@
                             <tr>
                                 <th scope="col">Proses</th>
                                 @foreach (var size in grid.Sizes) { <th scope="col" class="num">@size.Code</th> }
-                                @if (CanEdit) { <th scope="col"><span class="gms-sr-only">Isi semua</span></th> }
                             </tr>
                         </thead>
                         <tbody>
@@ -48,23 +49,8 @@
                                     <th scope="row">@step.Seq @step.ProcessName</th>
                                     @foreach (var size in grid.Sizes)
                                     {
-                                        var key = (step.ProcessId, size.Id);
-                                        var error = ErrorOf(key);
-                                        var name = $"{step.ProcessName}, size {size.Code}, tarif";
-                                        var msgId = $"tariff-{step.Seq}-{size.Code}-msg";
-                                        <td class="num @(error is null ? null : "gms-cellbad")">
-                                            <input type="text" inputmode="decimal" autocomplete="off" aria-label="@name" disabled="@(!CanEdit)"
-                                                   aria-invalid="@(error is null ? null : "true")" aria-describedby="@(error is null ? null : msgId)"
-                                                   value="@TextOf(key)" @onchange="e => SetCell(key, e.Value?.ToString())" />
-                                            @if (error is not null)
-                                            {
-                                                <div class="gms-cellmsg error" id="@msgId"><GmsIcon Name="close-circle" /> @error</div>
-                                            }
-                                        </td>
-                                    }
-                                    @if (CanEdit)
-                                    {
-                                        <td><GmsButton Type="@BtnKind.Link" AriaLabel="@($"Isi semua {step.ProcessName}")" OnClick="() => FillRow(grid, step)">Isi semua ▸</GmsButton></td>
+                                        var rate = grid.Cells.FirstOrDefault(c => c.ProcessId == step.ProcessId && c.SizeId == size.Id)?.Rate;
+                                        <td class="num">@(rate is null ? "—" : TariffLogic.FormatCell(rate))</td>
                                     }
                                 </tr>
                             }
@@ -72,174 +58,28 @@
                             {
                                 <tr class="gms-vendorrow">
                                     <th scope="row">@step.Seq @step.ProcessName <span class="gms-muted">(Vendor)</span></th>
-                                    <td colspan="@(grid.Sizes.Count + (CanEdit ? 1 : 0))" class="gms-muted">Tanpa tarif (dikerjakan vendor)</td>
+                                    <td colspan="@grid.Sizes.Count" class="gms-muted">Tanpa tarif (dikerjakan vendor)</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
 
-                var missing = TariffLogic.Missing(grid, (p, s) => TextOf((p, s)));
+                var missing = TariffLogic.Missing(grid);
                 @if (missing.Count > 0)
                 {
                     <p class="gms-warn" role="status"><GmsIcon Name="warning" />
-                        @missing.Count sel belum diisi (@string.Join(", ", missing.Take(3).Select(m => $"{m.Step.ProcessName} · {m.Size.Code}"))@(missing.Count > 3 ? ", …" : string.Empty))</p>
-                }
-
-                @if (CanEdit)
-                {
-                    <div class="gms-formactions">
-                        @if (_dirty) { <span class="gms-note" role="status">● Ada perubahan belum disimpan</span> }
-                        <GmsButton Type="@BtnKind.Default" Disabled="@(!_dirty)" OnClick="() => _reload++">Batal</GmsButton>
-                        <GmsButton Type="@BtnKind.Primary" Disabled="@(!_dirty || _saving)" OnClick="() => SaveAsync(grid)">Simpan tarif</GmsButton>
-                    </div>
+                        @missing.Count sel belum bertarif (@string.Join(", ", missing.Take(3).Select(m => $"{m.Step.ProcessName} · {m.Size.Code}"))@(missing.Count > 3 ? ", …" : string.Empty))</p>
                 }
             }
         </section>
     </ChildContent>
 </AsyncContent>
 
-<ConfirmDialog Open="_fill is not null" OpenChanged="o => { if (!o) _fill = null; }" ShowReason="false" Danger="false" ConfirmText="Timpa isian"
-              Title="Timpa isian baris ini?" Description="@($"Sel lain pada baris {_fill?.Step.ProcessName} yang sudah terisi akan diganti dengan {TariffLogic.FormatCell(_fill?.Value)}.")"
-              OnConfirm="_ => { ApplyFill(); return Task.CompletedTask; }" />
-
 @code {
-    private readonly Dictionary<(Guid, Guid), string> _texts = [];
-    private Dictionary<(Guid, Guid), decimal?> _original = [];
-    private Dictionary<(Guid, Guid), string> _cellErrors = [];
-    private (RoutingStepDto Step, decimal Value, FgTariffGridDto Grid)? _fill;
-    private bool _dirty, _saving;
-    private int _reload;
-    private GmsProblemDetails? _problem;
-
     [Parameter, EditorRequired] public FgDto Fg { get; set; } = default!;
-
-    [Parameter] public bool CanEdit { get; set; }
-
-    [Parameter] public EventCallback OnSaved { get; set; }
-
-    [Parameter] public EventCallback<bool> OnDirty { get; set; }
 
     [Parameter] public EventCallback<FgTab> OnGoto { get; set; }
 
-    private async Task<FgTariffGridDto> LoadAsync(CancellationToken ct)
-    {
-        var grid = await Fgs.GetTariffsAsync(Fg.Id, ct);
-        _texts.Clear();
-        _original = grid.Cells.ToDictionary(c => (c.ProcessId, c.SizeId), c => c.Rate);
-        foreach (var cell in grid.Cells) { _texts[(cell.ProcessId, cell.SizeId)] = TariffLogic.FormatCell(cell.Rate); }
-        _cellErrors = [];
-        _problem = null;
-        await SetDirtyAsync(false);
-        return grid;
-    }
-
-    private string TextOf((Guid, Guid) key) => _texts.GetValueOrDefault(key) ?? string.Empty;
-
-    private string TextOf(Guid process, Guid size) => TextOf((process, size));
-
-    private string? ErrorOf((Guid, Guid) key)
-    {
-        if (_cellErrors.TryGetValue(key, out var server)) { return server; }
-        return TariffLogic.ParseCell(TextOf(key)).Error;
-    }
-
-    private async Task SetDirtyAsync(bool dirty)
-    {
-        if (_dirty == dirty) { return; }
-        _dirty = dirty;
-        await OnDirty.InvokeAsync(dirty);
-    }
-
-    private bool ComputeDirty() => _original.Any(o => TariffLogic.ParseCell(TextOf(o.Key)).Rate != o.Value || (TariffLogic.ParseCell(TextOf(o.Key)).Error is not null));
-
-    private void SetCell((Guid, Guid) key, string? text)
-    {
-        _texts[key] = text ?? string.Empty;
-        _cellErrors.Remove(key);
-        _ = SetDirtyAsync(ComputeDirty());
-    }
-
-    private void FillRow(FgTariffGridDto grid, RoutingStepDto step)
-    {
-        var row = grid.Sizes.Select(s => TextOf((step.ProcessId, s.Id))).ToList();
-        if (TariffLogic.FirstFilled(row) is not { } value) { return; }
-        if (TariffLogic.WouldOverwrite(row, value))
-        {
-            _fill = (step, value, grid);
-            return;
-        }
-
-        Fill(grid, step, value);
-    }
-
-    private void Fill(FgTariffGridDto grid, RoutingStepDto step, decimal value)
-    {
-        foreach (var size in grid.Sizes) { _texts[(step.ProcessId, size.Id)] = TariffLogic.FormatCell(value); _cellErrors.Remove((step.ProcessId, size.Id)); }
-        _ = SetDirtyAsync(ComputeDirty());
-    }
-
-    private void ApplyFill()
-    {
-        if (_fill is { } f) { Fill(f.Grid, f.Step, f.Value); }
-    }
-
-    private async Task SaveAsync(FgTariffGridDto grid)
-    {
-        var cells = new List<TariffCell>();
-        var keys = new List<(Guid, Guid)>();
-        var invalid = false;
-        foreach (var step in grid.InternalSteps)
-        {
-            foreach (var size in grid.Sizes)
-            {
-                var (rate, error) = TariffLogic.ParseCell(TextOf((step.ProcessId, size.Id)));
-                invalid |= error is not null;
-                cells.Add(new TariffCell(step.ProcessId, size.Id, rate));
-                keys.Add((step.ProcessId, size.Id));
-            }
-        }
-
-        if (invalid)
-        {
-            _problem = null;
-            StateHasChanged();
-            return; // galat sel sudah tampil di tiap sel; tidak dikirim ke server
-        }
-
-        _saving = true;
-        _cellErrors = [];
-        _problem = await Errors.RunAsync(async () =>
-        {
-            try
-            {
-                await Fgs.SaveTariffsAsync(Fg.Id, new SaveTariffsRequest(cells, Fg.RowVersion));
-            }
-            catch (ApiException ex) when (ex.Problem.Errors is { } errors)
-            {
-                MapServerErrors(errors, keys);
-                throw;
-            }
-
-            await SetDirtyAsync(false);
-            _original = cells.ToDictionary(c => (c.ProcessId, c.SizeId), c => c.Rate);
-            Toasts.ShowSuccess("Tarif disimpan.");
-            await OnSaved.InvokeAsync();
-        });
-        _saving = false;
-    }
-
-    /// <summary>Memetakan galat server <c>cells[i].rate</c> ke sel yang bersangkutan (urutan sama dengan permintaan).</summary>
-    private void MapServerErrors(IReadOnlyDictionary<string, string[]> errors, List<(Guid, Guid)> keys)
-    {
-        foreach (var (path, messages) in errors)
-        {
-            var open = path.IndexOf('[');
-            var close = path.IndexOf(']');
-            if (open >= 0 && close > open && int.TryParse(path[(open + 1)..close], out var index) && index >= 0 && index < keys.Count)
-            {
-                _cellErrors[keys[index]] = messages.FirstOrDefault() ?? "Tidak valid.";
-            }
-        }
-    }
+    private Task<FgTariffGridDto> LoadAsync(CancellationToken ct) => Fgs.GetTariffsAsync(Fg.Id, ct);
 }

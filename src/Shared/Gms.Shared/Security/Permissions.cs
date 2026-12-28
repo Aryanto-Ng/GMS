@@ -122,7 +122,6 @@ public static class Permissions
         public static class Tarif
         {
             public const string View = "MasterData.Tarif.View";
-            public const string Edit = "MasterData.Tarif.Edit";
         }
 
         public static class Pekerja
