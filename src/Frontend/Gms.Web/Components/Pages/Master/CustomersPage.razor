@@ -2,12 +2,15 @@
 @attribute [Authorize(Policy = PermissionPolicyProvider.Prefix + Permissions.MasterData.Customer.View)]
 @inject ICustomerApi Customers
 @inject IGmsToast Toasts
+@inject IMasterExportApi Exports
+@inject FileDownloader Downloader
 
 <PageTitle>Customer · GMS</PageTitle>
 
 <MasterList @ref="_list" TItem="CustomerDto" Title="Customer" Noun="customer" Loader="Customers.ListAsync" IsActive="d => d.IsActive" Label="d => d.Name"
             SetActive="ToggleAsync" CreatePermission="@Permissions.MasterData.Customer.Create" EditPermission="@Permissions.MasterData.Customer.Edit"
-            DeactivatePermission="@Permissions.MasterData.Customer.Deactivate" OnCreate="OpenCreate" OnEdit="OpenEdit">
+            DeactivatePermission="@Permissions.MasterData.Customer.Deactivate" OnCreate="OpenCreate" OnEdit="OpenEdit"
+            ExportPermission="@Permissions.MasterData.Customer.Export" OnExport="async q => await Downloader.SaveAsync(await Exports.ExportAsync(MasterExportEntity.Customers, q))">
     <Header><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Kontak</th><th scope="col">Telepon</th></Header>
     <Row Context="d"><th scope="row">@d.Code</th><td>@d.Name</td><td>@(d.ContactPerson ?? "—")</td><td>@(d.Phone ?? "—")</td></Row>
 </MasterList>

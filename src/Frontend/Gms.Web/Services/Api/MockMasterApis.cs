@@ -377,9 +377,9 @@ public sealed class MockProcessApi : MockCrud<ProcessDto, ProcessDto, SaveProces
     protected override string? RequestedCode(SaveProcessRequest r) => r.Code ?? string.Empty;
     protected override string RequestedName(SaveProcessRequest r) => r.Name;
     protected override uint RequestedVersion(SaveProcessRequest r) => r.RowVersion;
-    protected override ProcessDto Build(Guid id, string code, SaveProcessRequest r) => new(id, code, r.Name.Trim(), r.Type, true, false, 1);
+    protected override ProcessDto Build(Guid id, string code, SaveProcessRequest r) => new(id, code, r.Name.Trim(), r.Type, true, false, 1) { DefaultRatePerSecond = r.DefaultRatePerSecond };
 
-    protected override ProcessDto Apply(ProcessDto d, string code, SaveProcessRequest r) => d with { Code = code, Name = r.Name.Trim(), Type = r.Type, RowVersion = d.RowVersion + 1 };
+    protected override ProcessDto Apply(ProcessDto d, string code, SaveProcessRequest r) => d with { Code = code, Name = r.Name.Trim(), Type = r.Type, DefaultRatePerSecond = r.DefaultRatePerSecond, RowVersion = d.RowVersion + 1 };
 
     protected override ApiException? CheckDeactivate(ProcessDto d) => !d.IsUsedInRouting ? null : MockAccessStore.Problem(
         ProblemTypes.RuleViolation, 409, "Proses masih dipakai.", $"Proses {d.Name} masih ada di routing FG aktif.", ProblemCodes.MasterInUse);

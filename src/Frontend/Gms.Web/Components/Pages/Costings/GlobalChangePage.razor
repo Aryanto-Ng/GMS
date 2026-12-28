@@ -1,0 +1,357 @@
+@page "/costing/massal/{*Kode}"
+@attribute [Authorize(Policy = PermissionPolicyProvider.Prefix + Permissions.Costing.GlobalChange.View)]
+@using System.Globalization
+@inject ICostingGlobalChangeApi Changes
+@inject ApiErrorHandler Errors
+@inject IGmsToast Toasts
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Perubahan Biaya Massal · GMS</PageTitle>
+
+@if (_loadProblem is not null)
+{
+    var view = ProblemPresenter.Describe(_loadProblem);
+    <ErrorState Title="@view.Title" Detail="@view.Detail" TraceId="@view.TraceId" OnRetry="@(view.Kind == ProblemKind.NotFound ? default : EventCallback.Factory.Create(this, LoadAsync))" />
+}
+else if (!_ready)
+{
+    <SkeletonRows Rows="4" Columns="4" Label="Memuat perubahan massal" />
+}
+else
+{
+    <PageHeader Title="@(_detail?.Code ?? "Perubahan Biaya Massal Baru")"
+                Breadcrumbs="@(new PageHeader.Crumb[] { new("Master Data"), new("Perubahan Biaya Massal", "/costing/massal"), new(_detail?.Code ?? "Baru") })">
+        <Chips>@if (_detail is not null) { <StatusBadge Value="@_detail.Status" /> }</Chips>
+        <Actions>
+            @if (IsDraft && _detail is not null && _user.HasPermission(Permissions.Costing.GlobalChange.Cancel))
+            {
+                <GmsButton Type="@BtnKind.Default" Danger="true" OnClick="() => _cancelling = true">Batalkan</GmsButton>
+            }
+            @if (IsDraft && _detail is not null && _user.HasPermission(Permissions.Costing.GlobalChange.Apply))
+            {
+                <GmsButton Type="@BtnKind.Primary" Icon="check" Disabled="@(!PreviewCurrent || _preview!.AffectedCount == 0)" OnClick="() => _applying = true">Terapkan</GmsButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (_detail?.Status != GlobalChangeStatus.Cancelled)
+    {
+        <Stepper Steps="@(new[] { "Pilih", "Pratinjau", "Terapkan" })" Current="@(_preview is null ? 0 : 1)" Finished="@(_detail?.Status == GlobalChangeStatus.Applied)" />
+    }
+
+    <ProblemBanner Problem="_problem" OnReload="LoadAsync" />
+
+    <section class="gms-card" aria-labelledby="mass-criteria">
+        <h2 id="mass-criteria">Kriteria</h2>
+        <fieldset class="gms-plain" disabled="@(!CanEdit)">
+            <div class="gms-toolbar">
+                <div class="gms-field">
+                    <label for="@($"{_id}-pct")">Persentase (%) <span class="gms-required">wajib</span></label>
+                    <input id="@($"{_id}-pct")" type="text" inputmode="decimal" placeholder="+10" value="@_percent" aria-invalid="@(_percent.Length > 0 && Percent is null ? "true" : null)"
+                           @oninput="e => Edit(() => _percent = e.Value?.ToString() ?? string.Empty)" />
+                </div>
+                <div class="gms-field">
+                    <label for="@($"{_id}-date")">Tanggal mulai berlaku <span class="gms-required">wajib</span></label>
+                    <input id="@($"{_id}-date")" type="date" value="@_date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="SetDate" />
+                </div>
+                <div class="gms-field">
+                    <label for="@($"{_id}-reason")">Alasan <span class="gms-required">wajib</span></label>
+                    <input id="@($"{_id}-reason")" type="text" maxlength="@CostingLimits.ReasonMaxLength" value="@_reason" @oninput="e => Edit(() => _reason = e.Value?.ToString() ?? string.Empty)" />
+                </div>
+            </div>
+            <div class="gms-toolbar">
+                <div class="gms-field">
+                    <label for="@($"{_id}-cus")">Customer</label>
+                    <select id="@($"{_id}-cus")" @onchange="e => Edit(() => _customer = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                        <option value="">Semua</option>
+                        @foreach (var c in _options.Customers) { <option value="@c.Id" selected="@(_customer == c.Id)">@c.Name</option> }
+                    </select>
+                </div>
+                <div class="gms-field">
+                    <label for="@($"{_id}-kind")">Jenis FG</label>
+                    <select id="@($"{_id}-kind")" @onchange="e => Edit(() => _kind = e.Value?.ToString() is { Length: > 0 } k ? k : null)">
+                        <option value="">Semua</option>
+                        @foreach (var k in _options.FgKinds) { <option value="@k" selected="@(_kind == k)">@k</option> }
+                    </select>
+                </div>
+            </div>
+            <fieldset class="gms-plain">
+                <legend>Proses (tidak dicentang = semua)</legend>
+                <div class="gms-inline">
+                    @foreach (var p in _options.Processes)
+                    {
+                        <label><input type="checkbox" checked="@_processes.Contains(p.Id)" @onchange="e => Edit(() => ToggleProcess(p.Id, e.Value is true))" /> @p.Name</label>
+                    }
+                </div>
+            </fieldset>
+        </fieldset>
+        @if (CanEdit)
+        {
+            <div class="gms-formactions">
+                <GmsButton Type="@BtnKind.Default" Disabled="@(!Valid || !_dirty || _busy)" OnClick="() => SaveAsync()">Simpan Draft</GmsButton>
+                <GmsButton Type="@BtnKind.Default" Icon="refresh" Loading="_busy" Disabled="@(!Valid)" OnClick="PreviewAsync">Buat Pratinjau</GmsButton>
+            </div>
+        }
+    </section>
+
+    @if (IsDraft && _preview is not null)
+    {
+        @if (!PreviewCurrent)
+        {
+            <MessageBar Kind="warning" Closable="false">Kriteria berubah. Buat ulang pratinjau sebelum menerapkan.</MessageBar>
+        }
+        <section class="gms-card" aria-labelledby="mass-preview">
+            <h2 id="mass-preview">Pratinjau</h2>
+            <div class="gms-toolbar">
+                <div class="gms-chips" role="group" aria-label="Hasil pratinjau">
+                    <button type="button" class="gms-chipbtn @(_skipped ? null : "on")" aria-pressed="@(_skipped ? "false" : "true")" @onclick="() => ShowSkipped(false)">Terdampak <span class="gms-chipcount">@_preview.AffectedCount</span></button>
+                    <button type="button" class="gms-chipbtn @(_skipped ? "on" : null)" aria-pressed="@(_skipped ? "true" : "false")" @onclick="() => ShowSkipped(true)">Dilewati <span class="gms-chipcount">@_preview.SkippedCount</span></button>
+                </div>
+                <div class="gms-field">
+                    <label for="@($"{_id}-fgq")">Cari FG</label>
+                    <input id="@($"{_id}-fgq")" type="search" value="@_fgQuery" @onchange="e => SearchAsync(e.Value?.ToString())" />
+                </div>
+            </div>
+            @if (_preview.Rows.TotalCount == 0)
+            {
+                <EmptyState Title="Tidak ada FG yang cocok" />
+            }
+            else
+            {
+                <table class="gms-table compact">
+                    <caption class="gms-sr-only">@(_skipped ? "FG yang dilewati" : "FG yang terdampak")</caption>
+                    <thead>
+                        <tr>
+                            @if (!_skipped) { <th scope="col">Ikut</th> }
+                            <th scope="col">FG</th>
+                            @if (_skipped) { <th scope="col">Alasan dilewati</th> }
+                            else { <th scope="col">Rate lama → baru</th><th scope="col">Total per pcs (rentang size)</th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _preview.Rows.Items)
+                        {
+                            <tr>
+                                @if (!_skipped)
+                                {
+                                    <td><input type="checkbox" checked="@(!row.Excluded)" disabled="@(!CanEdit || _busy || !PreviewCurrent)" aria-label="@($"Ikutkan {row.FgCode}")"
+                                               @onchange="e => ExcludeAsync(row.FgId, e.Value is not true)" /></td>
+                                }
+                                <th scope="row">@row.FgCode @row.FgName</th>
+                                @if (_skipped) { <td><span class="gms-tag t-warn">@row.SkipReason</span></td> }
+                                else
+                                {
+                                    <td>@foreach (var r in row.Rates) { <div>@r.ProcessName: @IdFormat.Rate(r.OldRate) → @IdFormat.Rate(r.NewRate)</div> }</td>
+                                    <td>@Range(row.OldTotalMin, row.OldTotalMax) → @Range(row.NewTotalMin, row.NewTotalMax)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <PagerBar Page="_preview.Rows.Page" PageSize="_preview.Rows.PageSize" TotalCount="_preview.Rows.TotalCount" PageChanged="PageToAsync" />
+            }
+        </section>
+    }
+
+    @if (_detail?.Status == GlobalChangeStatus.Applied)
+    {
+        <section class="gms-card" aria-labelledby="mass-result">
+            <h2 id="mass-result">Hasil</h2>
+            <p class="gms-note">Diterapkan oleh @(_detail.AppliedByName ?? "—") pada @IdFormat.DateTime(_detail.AppliedAt). Setiap draft tetap harus diajukan dan disetujui.</p>
+            <table class="gms-table compact">
+                <caption class="gms-sr-only">Draft costing hasil perubahan massal</caption>
+                <thead><tr><th scope="col">FG</th><th scope="col">Costing</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                    @foreach (var r in _detail.Results)
+                    {
+                        <tr>
+                            <th scope="row">@r.FgCode @r.FgName</th>
+                            <td>@if (r.CostingCode is { } resultCode) { <a href="@CostingLinks.Detail(resultCode)">@resultCode</a> } else { <span>—</span> }</td>
+                            <td>@if (r.CostingStatus is { } status) { <StatusBadge Value="@status" /> } else { <span class="gms-muted">Dilewati: @r.SkipReason</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+
+    <UnsavedChangesGuard HasChanges="_dirty" />
+
+    <ConfirmDialog Open="_applying" OpenChanged="o => _applying = o" ShowReason="false" Danger="false" ConfirmText="Terapkan" Title="Terapkan perubahan?"
+                  Description="@($"{_preview?.AffectedCount ?? 0} draft costing akan dibuat. Setiap draft tetap harus diajukan dan disetujui.")" OnConfirm="ApplyAsync" />
+
+    <ConfirmDialog Open="_cancelling" OpenChanged="o => _cancelling = o" ShowReason="false" ConfirmText="Batalkan Perubahan" Title="Batalkan perubahan massal?"
+                  Description="Perubahan yang dibatalkan tidak dapat dipakai lagi." OnConfirm="CancelAsync" />
+}
+
+@code {
+    private const string NewCode = "baru";
+    private static int _counter;
+    private readonly string _id = $"gms-mass-{Interlocked.Increment(ref _counter)}";
+
+    private System.Security.Claims.ClaimsPrincipal _user = new();
+    private GlobalChangeFilterOptions _options = new([], [], []);
+    private GlobalChangeDetailDto? _detail;
+    private GlobalChangePreview? _preview;
+    private GmsProblemDetails? _problem, _loadProblem;
+    private string _percent = string.Empty, _reason = string.Empty;
+    private DateOnly? _date;
+    private Guid? _customer;
+    private string? _kind, _fgQuery, _loaded;
+    private readonly HashSet<Guid> _processes = [];
+    private readonly HashSet<Guid> _excluded = [];
+    private bool _ready, _dirty, _stale, _busy, _skipped, _applying, _cancelling;
+    private int _page = 1;
+
+    [Parameter] public string Kode { get; set; } = string.Empty;
+
+    private bool IsNew => Kode.Equals(NewCode, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsDraft => _detail is null || _detail.Status == GlobalChangeStatus.Draft;
+
+    private bool CanEdit => IsDraft && _user.HasPermission(Permissions.Costing.GlobalChange.Create);
+
+    private bool PreviewCurrent => _preview is not null && !_stale;
+
+    private decimal? Percent => IdNumber.TryParseDecimal(_percent.Trim().TrimStart('+'), out var v, out _)
+        && v > -100 && v != 0 && v <= CostingLimits.MaxAdjustmentPercent && decimal.Round(v, CostingLimits.PercentDecimals) == v ? v : null;
+
+    private bool Valid => Percent is not null && _date is not null && !string.IsNullOrWhiteSpace(_reason);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded != Kode)
+        {
+            _loaded = Kode;
+            _user = (await Auth.GetAuthenticationStateAsync()).User;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _problem = null;
+        _preview = null;
+        _loadProblem = await Errors.RunAsync(async () =>
+        {
+            _options = await Changes.GetFilterOptionsAsync();
+            Show(IsNew ? null : await Changes.GetByCodeAsync(Kode));
+            _ready = true;
+        });
+    }
+
+    private void Show(GlobalChangeDetailDto? detail)
+    {
+        _detail = detail;
+        _processes.Clear();
+        _excluded.Clear();
+        var c = detail?.Criteria;
+        _percent = c is null ? string.Empty : c.Percent.ToString("+0.##;-0.##", CultureInfo.InvariantCulture).Replace('.', ',');
+        _date = c?.EffectiveDate;
+        _reason = c?.Reason ?? string.Empty;
+        _customer = c?.CustomerId;
+        _kind = c?.FgKind;
+        _processes.UnionWith(c?.ProcessIds ?? []);
+        _excluded.UnionWith(c?.ExcludedFgIds ?? []);
+        _dirty = false;
+    }
+
+    private void Edit(Action change) { change(); _dirty = true; _stale = true; }
+
+    private void SetDate(ChangeEventArgs e) => Edit(() =>
+        _date = DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null);
+
+    private void ToggleProcess(Guid id, bool on)
+    {
+        if (on) { _processes.Add(id); } else { _processes.Remove(id); }
+    }
+
+    private SaveGlobalChangeRequest Request() => new(
+        new GlobalChangeCriteria(Percent!.Value, _date!.Value, _reason.Trim(), _customer, _kind, _processes.ToList(), _excluded.ToList()),
+        _detail?.RowVersion ?? 0);
+
+    /// <summary>Menyimpan kriteria; draft baru dibuat lalu layar pindah ke kodenya. Mengembalikan true bila tersimpan.</summary>
+    private async Task<bool> SaveAsync(bool navigate = true)
+    {
+        _busy = true;
+        _problem = await Errors.RunAsync(async () =>
+        {
+            var created = _detail is null;
+            var saved = created ? await Changes.CreateAsync(Request()) : await Changes.UpdateAsync(_detail!.Id, Request());
+            Show(saved);
+            Toasts.ShowSuccess("Kriteria disimpan.");
+            if (created && navigate)
+            {
+                // Tab "baru" dikosongkan kembali; draft dibuka di tab miliknya.
+                Show(null);
+                StateHasChanged();
+                await Task.Yield();
+                Nav.NavigateTo(CostingLinks.Change(saved.Code));
+            }
+        });
+        _busy = false;
+        return _problem is null;
+    }
+
+    private async Task PreviewAsync()
+    {
+        if (_detail is null)
+        {
+            // Draft baru: simpan dulu, pratinjau dibuat di tab draft tersebut.
+            await SaveAsync();
+            return;
+        }
+
+        if (_dirty && !await SaveAsync())
+        {
+            return;
+        }
+
+        _page = 1;
+        await LoadPreviewAsync();
+    }
+
+    private async Task LoadPreviewAsync()
+    {
+        _busy = true;
+        _problem = await Errors.RunAsync(async () =>
+        {
+            _preview = await Changes.PreviewAsync(_detail!.Id, new GlobalChangePreviewQuery { Skipped = _skipped, Q = _fgQuery, Page = _page });
+            _stale = false;
+        });
+        _busy = false;
+    }
+
+    private Task ShowSkipped(bool skipped) { _skipped = skipped; _page = 1; return LoadPreviewAsync(); }
+
+    private Task SearchAsync(string? q) { _fgQuery = q; _page = 1; return LoadPreviewAsync(); }
+
+    private Task PageToAsync(int page) { _page = page; return LoadPreviewAsync(); }
+
+    private async Task ExcludeAsync(Guid fgId, bool excluded)
+    {
+        if (excluded) { _excluded.Add(fgId); } else { _excluded.Remove(fgId); }
+        if (await SaveAsync())
+        {
+            await LoadPreviewAsync();
+        }
+    }
+
+    private async Task ApplyAsync(string _)
+    {
+        Show(await Changes.ApplyAsync(_detail!.Id, new ApplyGlobalChangeRequest(_preview!.PreviewHash, _detail.RowVersion)));
+        _preview = null;
+        Toasts.ShowSuccess("Draft costing dibuat.");
+    }
+
+    private async Task CancelAsync(string _)
+    {
+        Show(await Changes.CancelAsync(_detail!.Id, new CostingActionRequest(_detail.RowVersion)));
+        _preview = null;
+        Toasts.ShowSuccess("Perubahan massal dibatalkan.");
+    }
+
+    private static string Range(decimal? min, decimal? max) =>
+        min is null || max is null ? "—" : min == max ? IdFormat.Rate(min.Value) : $"{IdFormat.Rate(min.Value)}–{IdFormat.Rate(max.Value)}";
+}

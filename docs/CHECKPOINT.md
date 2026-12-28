@@ -142,7 +142,7 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 - [x] **2. UI/UX Designer:** `docs/Design/Costing-UI.md` + revisi fondasi dan lima dokumen modul (2026-12-28).
 - [x] **3. Architect:** kontrak `Gms.Shared/Costings`, skema + migrasi `AddCosting`, ADR-017, ApiConventions 4.13 (2026-12-28).
 - [x] **4. Backend Developer:** slice `Features/Costings` (siklus, massal, widget, ekspor), migrasi `CostingCutover`, peralihan pembacaan tarif, NE-13/14/15 (2026-12-28).
-- [ ] **5. Frontend Developer**
+- [x] **5. Frontend Developer:** layar Costing (daftar, detail/approval, massal), widget W-14 s.d. W-16, tautan dari tab Tarif FG, ekspor Excel (2026-12-28).
 - [ ] **7. QA Engineer**
 - [ ] **8. DevOps** (migrasi tarif lama menjadi costing versi 1)
 - [ ] **9. Security Engineer**
@@ -158,3 +158,5 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 > - [Backend → QA] Perhatikan: hapus step/size tidak menghapus riwayat costing; Tarik Kembali mengosongkan pengaju; Revisi mempertahankan alasan penolakan; versi Approved dibandingkan dengan Approved sebelumnya.
 > - [Backend → DevOps] Migrasi `CostingCutover` berjalan bersama rilis ini (ambil backup dulu). `fg_tariffs_legacy` dihapus lewat migrasi terpisah setelah UAT lulus. Seeder demo kini membuat costing Approved (tarif 5/detik).
 > - [Backend → QA/DevOps] 2 tes bUnit lama masih gagal (431/433), sama seperti sebelum Costing. Peringatan NU1902/NU1903 masih menunggu keputusan naik versi.
+> - [Frontend → QA] 2026-12-28: **Costing tahap 5 SELESAI.** bUnit 442/442, E2E 50/50 (baru: `CostingE2ETests`, alur penuh ke API dan PostgreSQL sungguhan). 2 tes lama yang bergantung tanggal (`MockDashboardTests`, `MockPoTests`) sudah diperbaiki. Catatan uji: tombol "Buat Versi Baru" hanya tampil untuk versi Active (server juga mengizinkan Scheduled; UI mengikuti desain); judul tab tarif WO belum memuat kode costing (snapshot tidak membawanya); mock salin-dari-FG tidak mengisi `SourceCostingCode`; teks isi layar Costing hanya Indonesia; di TopNav, `/costing` ikut tersorot saat di `/costing/massal`.
+> - [Frontend → Backend] 2026-12-28: `GET /costings/{id}` mengirim `StructureIssues` hanya untuk Draft/Rejected, sehingga layar approval tidak bisa menampilkan ketidakcocokan routing/size atau menonaktifkan "Setujui" lebih dulu (`Costing-UI.md` 5.3, AC-CS-09). Server tetap menolak saat approve dan pesannya tampil di dialog. Bila server mengirimnya juga untuk Pending Approval, UI sudah menanganinya.

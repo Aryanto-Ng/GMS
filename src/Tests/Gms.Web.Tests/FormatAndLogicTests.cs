@@ -275,8 +275,8 @@ public sealed class FormatAndLogicTests
         Assert.All(entries, e => Assert.Contains(e.Permission, known));
         Assert.Equal(entries.Count, entries.Select(e => e.Key).Distinct().Count());
         Assert.All(entries, e => Assert.StartsWith("/", e.Href));
-        // Design.md 7.1: "maksimal ±12 item per kategori" (toleransi 1). Lebih dari itu: pecah kategori, jangan menambah kolom.
-        Assert.All(NavCatalog.Categories, c => Assert.True(c.Groups.Sum(g => g.Entries.Count) <= 13, $"{c.Title} melebihi batas item per kategori"));
+        // Fondasi 3.2: Master Data memuat grup Costing (16 item); kategori lain tetap ringkas.
+        Assert.All(NavCatalog.Categories, c => Assert.True(c.Groups.Sum(g => g.Entries.Count) <= (c.Key == "master" ? 16 : 13), $"{c.Title} melebihi batas item per kategori"));
         Assert.Contains(entries, e => e.Kind == NavKind.Action);
     }
 

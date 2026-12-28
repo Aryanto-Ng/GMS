@@ -1,0 +1,17 @@
+@page "/costing/baru"
+@attribute [Authorize(Policy = PermissionPolicyProvider.Prefix + Permissions.Costing.Create)]
+@inject NavigationManager Nav
+
+<PageTitle>Costing baru · GMS</PageTitle>
+
+<PageHeader Title="Buat Costing" Breadcrumbs="@(new PageHeader.Crumb[] { new("Master Data"), new("Daftar Costing", "/costing"), new("Buat Costing") })">
+    <Actions>
+        <GmsButton Type="@BtnKind.Primary" Icon="plus" OnClick="() => _open = true">Pilih FG</GmsButton>
+    </Actions>
+</PageHeader>
+
+<CostingCreateDialog Open="_open" OpenChanged="o => _open = o" />
+
+@code {
+    private bool _open = true;
+}

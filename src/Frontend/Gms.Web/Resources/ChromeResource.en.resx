@@ -146,4 +146,11 @@
   <data name="Status.Belum Mulai" xml:space="preserve"><value>Not started</value></data>
   <data name="Status.Berjalan" xml:space="preserve"><value>Running</value></data>
   <data name="Status.Selesai" xml:space="preserve"><value>Done</value></data>
+  <data name="Nav.Group.Costing" xml:space="preserve"><value>Costing</value></data>
+  <data name="Nav.cost.list.Label" xml:space="preserve"><value>Costing list</value></data>
+  <data name="Nav.cost.list.Desc" xml:space="preserve"><value>Standard time, rates, and tariff approval</value></data>
+  <data name="Nav.cost.mass.Label" xml:space="preserve"><value>Bulk cost change</value></data>
+  <data name="Nav.cost.mass.Desc" xml:space="preserve"><value>Change rates for many FGs at once</value></data>
+  <data name="Nav.cost.new.Label" xml:space="preserve"><value>Create costing</value></data>
+  <data name="Nav.cost.new.Desc" xml:space="preserve"><value>New costing version for an FG</value></data>
 </root>

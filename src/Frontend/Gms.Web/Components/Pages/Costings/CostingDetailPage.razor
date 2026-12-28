@@ -1,0 +1,276 @@
+@page "/costing/{*Kode}"
+@attribute [Authorize(Policy = PermissionPolicyProvider.Prefix + Permissions.Costing.View)]
+@using System.Globalization
+@inject ICostingApi Costings
+@inject ApiErrorHandler Errors
+@inject IGmsToast Toasts
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@(Kode) · GMS</PageTitle>
+
+@if (_loadProblem is not null)
+{
+    var view = ProblemPresenter.Describe(_loadProblem);
+    <ErrorState Title="@view.Title" Detail="@view.Detail" TraceId="@view.TraceId" OnRetry="@(view.Kind == ProblemKind.NotFound ? default : EventCallback.Factory.Create(this, LoadAsync))" />
+}
+else if (_detail is null)
+{
+    <SkeletonRows Rows="6" Columns="5" Label="Memuat costing" />
+}
+else
+{
+    var d = _detail;
+    var editable = d.AllowedActions.Contains(CostingAction.Edit);
+    var comparing = d.Status == CostingStatus.PendingApproval && d.Comparison is not null && !_showNew;
+
+    <PageHeader Title="@($"{d.Code} · {d.FgName}")" TabTitle="@d.Code" Breadcrumbs="@(new PageHeader.Crumb[] { new("Master Data"), new("Daftar Costing", "/costing"), new(d.Code) })">
+        <Chips><StatusBadge Value="@d.DisplayStatus" /> @if (d.EffectiveDate is { } from && d.DisplayStatus == CostingDisplayStatus.Scheduled) { <span class="gms-muted">mulai @IdFormat.Date(from)</span> }</Chips>
+        <Actions>
+            @if (Can(CostingAction.Discard)) { <GmsButton Type="@BtnKind.Default" Danger="true" OnClick="() => _act = CostingAction.Discard">Buang</GmsButton> }
+            @if (Can(CostingAction.Submit))
+            {
+                <GmsButton Type="@BtnKind.Primary" Icon="send" Disabled="@(SubmitBlocker is not null)" Title="@SubmitBlocker" OnClick="() => _act = CostingAction.Submit">Ajukan Approval</GmsButton>
+            }
+            @if (Can(CostingAction.Recall)) { <GmsButton Type="@BtnKind.Default" OnClick="RecallAsync">Tarik Kembali</GmsButton> }
+            @if (Can(CostingAction.Reject)) { <GmsButton Type="@BtnKind.Default" Danger="true" OnClick="() => _act = CostingAction.Reject">Tolak</GmsButton> }
+            @if (Can(CostingAction.Approve))
+            {
+                <GmsButton Type="@BtnKind.Primary" Icon="check" Disabled="@(d.StructureIssues.Count > 0)" OnClick="() => _act = CostingAction.Approve">Setujui</GmsButton>
+            }
+            @if (Can(CostingAction.Revise)) { <GmsButton Type="@BtnKind.Primary" OnClick="ReviseAsync">Revisi</GmsButton> }
+            @if (Can(CostingAction.CancelSchedule)) { <GmsButton Type="@BtnKind.Default" Danger="true" OnClick="() => _act = CostingAction.CancelSchedule">Batalkan Jadwal</GmsButton> }
+            @if (d.DisplayStatus == CostingDisplayStatus.Active && _user.HasPermission(Permissions.Costing.Create))
+            {
+                <GmsButton Type="@BtnKind.Primary" Icon="plus" Disabled="@(!Can(CostingAction.CreateNewVersion))"
+                           Title="@(d.OpenVersionCode is { } o ? $"Selesaikan versi {o} lebih dulu" : null)" OnClick="() => _creating = true">Buat Versi Baru</GmsButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (d.Status is CostingStatus.Draft or CostingStatus.PendingApproval or CostingStatus.Approved)
+    {
+        <Stepper Steps="@(new[] { "Draft", "Pending Approval", "Approved" })" Current="@(d.Status == CostingStatus.PendingApproval ? 1 : 0)"
+                 Tone="@(d.Status == CostingStatus.PendingApproval ? "yel" : "blue")" Finished="@(d.Status == CostingStatus.Approved)" />
+    }
+
+    <ProblemBanner Problem="_problem" OnReload="LoadAsync" />
+
+    @if (d.Status == CostingStatus.PendingApproval)
+    {
+        <MessageBar Kind="info">Diajukan oleh @(d.SubmittedByName ?? "—") pada @IdFormat.DateTime(d.SubmittedAt). Berlaku mulai @IdFormat.Date(d.EffectiveDate).</MessageBar>
+        @if (d.IsOwnSubmission && !Can(CostingAction.Approve) && !Can(CostingAction.Reject))
+        {
+            <MessageBar Kind="info" Closable="false">Ajuan Anda harus disetujui pengguna lain.</MessageBar>
+        }
+        @if (d.Comparison is null)
+        {
+            <MessageBar Kind="info">Versi pertama untuk FG ini.</MessageBar>
+        }
+    }
+    @if (d.StructureIssues.Count > 0)
+    {
+        <MessageBar Kind="@(d.Status == CostingStatus.PendingApproval ? "error" : "warning")" Closable="false">
+            Routing atau Size Berlaku FG berubah: @string.Join(", ", d.StructureIssues.Select(Describe)).
+            @(editable ? "Grid sudah disesuaikan; periksa lalu simpan." : string.Empty)
+        </MessageBar>
+    }
+    @if (d.DecisionReason is { } reason && d.Status is CostingStatus.Rejected or CostingStatus.Draft or CostingStatus.Cancelled)
+    {
+        <MessageBar Kind="warning" Closable="false">@(d.Status == CostingStatus.Cancelled ? "Jadwal dibatalkan" : "Ditolak") oleh @(d.DecidedByName ?? "—"): @reason</MessageBar>
+    }
+    @if (d.Origin == CostingOrigin.Migration)
+    {
+        <MessageBar Kind="info">Hasil migrasi tarif lama: tanpa waktu standar dan rate.</MessageBar>
+    }
+    @if (d.GlobalChangeCode is { } change)
+    {
+        <MessageBar Kind="info">Dibuat dari perubahan biaya massal <a href="@CostingLinks.Change(change)">@change</a>.</MessageBar>
+    }
+
+    <section class="gms-card" aria-labelledby="cost-info">
+        <h2 id="cost-info">Informasi</h2>
+        <div class="gms-toolbar">
+            <div class="gms-field"><label for="cost-fg">FG</label><a id="cost-fg" href="/master/fgs/@d.FgId">@d.FgCode</a></div>
+            <div class="gms-field"><span>Versi</span><span>@d.Version</span></div>
+            @if (editable)
+            {
+                <div class="gms-field">
+                    <label for="@($"eff-{d.Id}")">Tanggal mulai berlaku <span class="gms-required">wajib saat diajukan</span></label>
+                    <input id="@($"eff-{d.Id}")" type="date" value="@_effective?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="SetDate" />
+                </div>
+                <div class="gms-field">
+                    <label for="@($"note-{d.Id}")">Catatan</label>
+                    <input id="@($"note-{d.Id}")" type="text" maxlength="@CostingLimits.NotesMaxLength" value="@_notes" @oninput="e => { _notes = e.Value?.ToString(); _dirty = true; }" />
+                </div>
+            }
+            else
+            {
+                <div class="gms-field"><span>Tanggal mulai berlaku</span><span>@IdFormat.Date(d.EffectiveDate)</span></div>
+                <div class="gms-field"><span>Catatan</span><span>@(d.Notes ?? "—")</span></div>
+            }
+        </div>
+    </section>
+
+    @if (d.Status == CostingStatus.PendingApproval && d.Comparison is { } comparison)
+    {
+        <div class="gms-welcome">
+            <StatTile Label="Perubahan rata-rata per pcs" Value="@(comparison.AverageChangePerPcs is { } avg ? $"{(avg > 0 ? "+" : string.Empty)}{IdFormat.Rate(avg)}" : "—")" />
+            <StatTile Label="Sel berubah" Value="@IdFormat.Qty(comparison.ChangedCells)" />
+            <StatTile Label="Dibandingkan dengan" Value="@($"Versi {comparison.BaseVersion}")" Description="@comparison.BaseCode" />
+        </div>
+    }
+
+    <section class="gms-card" aria-labelledby="cost-grid">
+        <h2 id="cost-grid">Waktu standar (detik)</h2>
+        @if (d.Status == CostingStatus.PendingApproval && d.Comparison is not null)
+        {
+            <div class="gms-chips" role="group" aria-label="Tampilan grid">
+                <button type="button" class="gms-chipbtn @(_showNew ? null : "on")" aria-pressed="@(_showNew ? "false" : "true")" @onclick="() => _showNew = false">Perbandingan</button>
+                <button type="button" class="gms-chipbtn @(_showNew ? "on" : null)" aria-pressed="@(_showNew ? "true" : "false")" @onclick="() => _showNew = true">Nilai baru</button>
+            </div>
+        }
+        <CostingGrid Form="_form!" Editable="editable" Compare="@(comparing ? d.Comparison : null)" OnChanged="() => _dirty = true" />
+    </section>
+
+    @if (editable)
+    {
+        <div class="gms-formactions">
+            <span class="gms-muted" role="status">@(_dirty ? "Ada perubahan belum disimpan" : "Belum ada perubahan")</span>
+            <GmsButton Type="@BtnKind.Default" Disabled="@(!_dirty || _saving)" OnClick="() => Show(d)">Batal</GmsButton>
+            <GmsButton Type="@BtnKind.Default" Loading="_saving" Disabled="@(!_dirty || _form!.HasErrors)" OnClick="SaveAsync">Simpan Draft</GmsButton>
+        </div>
+    }
+    <UnsavedChangesGuard HasChanges="_dirty" />
+
+    <ConfirmDialog Open="_act == CostingAction.Submit" OpenChanged="Closed" ShowReason="false" Danger="false" ConfirmText="Ajukan Approval" Title="Ajukan Approval?"
+                  OnConfirm="@(_ => RunAsync(() => Costings.SubmitAsync(d.Id, new CostingActionRequest(d.RowVersion)), $"{d.Code} diajukan."))">
+        <p>@d.FgCode · versi @d.Version · berlaku mulai @IdFormat.Date(d.EffectiveDate)</p>
+        <table class="gms-table compact">
+            <caption class="gms-sr-only">Total per size</caption>
+            <thead><tr><th scope="col">Size</th><th scope="col" class="num">Total per pcs</th></tr></thead>
+            <tbody>@foreach (var s in d.Sizes) { <tr><th scope="row">@s.Code</th><td class="num">@CostingInput.Money(Total(d.Totals, s.Id))</td></tr> }</tbody>
+        </table>
+    </ConfirmDialog>
+
+    <ConfirmDialog Wide="true" Open="_act == CostingAction.Approve" OpenChanged="Closed" ShowReason="false" Danger="false" ConfirmText="Setujui Costing" Title="Setujui costing?"
+                  OnConfirm="@(_ => RunAsync(() => Costings.ApproveAsync(d.Id, new CostingActionRequest(d.RowVersion)), $"{d.Code} disetujui."))">
+        @if (d.EffectiveDatePassed)
+        {
+            <MessageBar Kind="warning" Closable="false">Tanggal mulai berlaku sudah lewat. Tarif akan berlaku mulai hari ini.</MessageBar>
+        }
+        <table class="gms-table compact">
+            <caption>Total per pcs per size</caption>
+            <thead><tr><th scope="col">Size</th><th scope="col" class="num">Lama</th><th scope="col" class="num">Baru</th></tr></thead>
+            <tbody>@foreach (var s in d.Sizes) { <tr><th scope="row">@s.Code</th><td class="num">@CostingInput.Money(Total(d.Comparison?.Totals, s.Id))</td><td class="num">@CostingInput.Money(Total(d.Totals, s.Id))</td></tr> }</tbody>
+        </table>
+        <p>Mulai berlaku @IdFormat.Date(d.EffectiveDate). WO yang dirilis mulai tanggal ini memakai tarif baru.</p>
+    </ConfirmDialog>
+
+    <ConfirmDialog Open="_act == CostingAction.Reject" OpenChanged="Closed" ConfirmText="Tolak Costing" Title="Tolak costing?"
+                  OnConfirm="@(r => RunAsync(() => Costings.RejectAsync(d.Id, new ReasonRequest(r, d.RowVersion)), $"{d.Code} ditolak."))" />
+
+    <ConfirmDialog Open="_act == CostingAction.CancelSchedule" OpenChanged="Closed" ConfirmText="Batalkan Jadwal" Title="Batalkan jadwal?"
+                  Description="Tarif yang berlaku saat ini tetap dipakai. Versi ini tidak dapat diaktifkan lagi."
+                  OnConfirm="@(r => RunAsync(() => Costings.CancelScheduleAsync(d.Id, new ReasonRequest(r, d.RowVersion)), $"Jadwal {d.Code} dibatalkan."))" />
+
+    <ConfirmDialog Open="_act == CostingAction.Discard" OpenChanged="Closed" ShowReason="false" ConfirmText="Buang Draft" Title="Buang draft?"
+                  Description="Draft tidak dapat dikembalikan."
+                  OnConfirm="@(_ => RunAsync(() => Costings.DiscardAsync(d.Id, new CostingActionRequest(d.RowVersion)), $"{d.Code} dibuang."))" />
+
+    <CostingCreateDialog Open="_creating" OpenChanged="o => _creating = o" FgId="d.FgId" />
+}
+
+@code {
+    private CostingDetailDto? _detail;
+    private CostingForm? _form;
+    private System.Security.Claims.ClaimsPrincipal _user = new();
+    private GmsProblemDetails? _problem, _loadProblem;
+    private CostingAction? _act;
+    private DateOnly? _effective;
+    private string? _notes;
+    private bool _dirty, _saving, _showNew, _creating;
+    private string? _loaded;
+
+    [Parameter] public string Kode { get; set; } = string.Empty;
+
+    [CascadingParameter] private TabContext? TabCtx { get; set; }
+
+    private bool Can(CostingAction action) => _detail?.AllowedActions.Contains(action) == true;
+
+    private string? SubmitBlocker =>
+        _dirty ? "Simpan perubahan lebih dulu" : _form?.IsComplete != true ? "Masih ada sel yang belum lengkap"
+        : _detail?.EffectiveDate is null ? "Isi Tanggal Mulai Berlaku" : null;
+
+    private static decimal? Total(IReadOnlyList<CostingSizeTotal>? totals, Guid sizeId) => totals?.FirstOrDefault(t => t.SizeId == sizeId)?.Total;
+
+    private static string Describe(CostingStructureIssue issue) => issue.Kind switch
+    {
+        CostingStructureIssueKind.StepAdded => $"proses {issue.Subject} ditambahkan",
+        CostingStructureIssueKind.StepRemoved => $"proses {issue.Subject} dihapus",
+        CostingStructureIssueKind.SizeAdded => $"size {issue.Subject} ditambahkan",
+        _ => $"size {issue.Subject} dihapus",
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded != Kode)
+        {
+            _loaded = Kode;
+            _user = (await Auth.GetAuthenticationStateAsync()).User;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _problem = null;
+        _loadProblem = await Errors.RunAsync(async () => Show(await Costings.GetByCodeAsync(Kode)));
+    }
+
+    private void Show(CostingDetailDto detail)
+    {
+        _detail = detail;
+        _form = CostingForm.From(detail);
+        _effective = detail.EffectiveDate;
+        _notes = detail.Notes;
+        _dirty = false;
+        TabCtx?.SetAlert(detail.Status == CostingStatus.Rejected ? TabAlertKind.Warning : TabAlertKind.None, detail.Status == CostingStatus.Rejected ? "Costing ditolak" : null);
+    }
+
+    private void SetDate(ChangeEventArgs e)
+    {
+        _effective = DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+        _dirty = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        var d = _detail!;
+        _problem = await Errors.RunAsync(async () =>
+        {
+            Show(await Costings.SaveAsync(d.Id, new SaveCostingRequest(_effective, _notes, _form!.ToLines(), d.RowVersion)));
+            Toasts.ShowSuccess("Draft disimpan.");
+        });
+        _saving = false;
+    }
+
+    private async Task RunAsync(Func<Task<CostingDetailDto>> action, string message)
+    {
+        _problem = null;
+        Show(await action());
+        Toasts.ShowSuccess(message);
+    }
+
+    private async Task DirectAsync(Func<CostingDetailDto, Task<CostingDetailDto>> action, string message) =>
+        _problem = await Errors.RunAsync(() => RunAsync(() => action(_detail!), message));
+
+    private Task RecallAsync() => DirectAsync(d => Costings.RecallAsync(d.Id, new CostingActionRequest(d.RowVersion)), "Ajuan ditarik kembali.");
+
+    private Task ReviseAsync() => DirectAsync(d => Costings.ReviseAsync(d.Id, new CostingActionRequest(d.RowVersion)), "Costing kembali menjadi Draft.");
+
+    private void Closed(bool open)
+    {
+        if (!open) { _act = null; }
+    }
+}

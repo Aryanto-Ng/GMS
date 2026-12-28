@@ -27,6 +27,18 @@ public abstract class WebTestBase : BunitContext
         Services.AddScoped<Gms.Web.Services.Tabs.TabManager>();
         Services.AddScoped<Gms.Web.Services.IGmsToast, Gms.Web.Services.GmsToast>();
         Services.AddScoped<ApiErrorHandler>();
+        Services.AddScoped<Gms.Web.Infrastructure.Http.FileDownloader>();
+        Services.AddSingleton(_ =>
+        {
+            var sizes = new Gms.Web.Services.Api.MockSizeApi();
+            var processes = new Gms.Web.Services.Api.MockProcessApi();
+            var customers = new Gms.Web.Services.Api.MockCustomerApi();
+            return new Gms.Web.Services.Api.MockCostingStore(new Gms.Web.Services.Api.MockFgApi(sizes, processes, customers), processes, sizes, customers);
+        });
+        Services.AddScoped<Gms.Shared.Costings.ICostingApi, Gms.Web.Services.Api.MockCostingApi>();
+        Services.AddScoped<Gms.Shared.Costings.ICostingGlobalChangeApi, Gms.Web.Services.Api.MockCostingGlobalChangeApi>();
+        Services.AddScoped<Gms.Shared.Costings.ICostingDashboardApi, Gms.Web.Services.Api.MockCostingDashboardApi>();
+        Services.AddSingleton<Gms.Shared.Master.IMasterExportApi, Gms.Web.Services.Api.MockMasterExportApi>();
         Services.AddSingleton<AuthenticationStateProvider>(new FakeAuth(User(Array.Empty<string>())));
         Services.AddSingleton<Microsoft.AspNetCore.Components.Forms.AntiforgeryStateProvider, FakeAntiforgery>();
     }

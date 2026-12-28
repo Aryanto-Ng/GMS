@@ -202,7 +202,11 @@ public sealed class MockFgApi : MockCrud<FgListItem, FgDto, SaveFgRequest>, IFgA
         var internalSteps = steps.Where(s => s.ProcessType == ProcessType.Internal).ToList();
         var cells = internalSteps.SelectMany(s => sizes.Select(z => new TariffCell(s.ProcessId, z.Id, tariffs.TryGetValue((s.ProcessId, z.Id), out var rate) ? rate : null))).ToList();
         return new FgTariffGridDto(internalSteps, steps.Where(s => s.ProcessType == ProcessType.Vendor).ToList(),
-            sizes.Select(z => new SizeRef(z.Id, z.Code, z.Name, z.SortOrder)).ToList(), cells, Current(fgId).RowVersion);
+            sizes.Select(z => new SizeRef(z.Id, z.Code, z.Name, z.SortOrder)).ToList(), cells, Current(fgId).RowVersion)
+        {
+            EffectiveCostingCode = fgId == KemejaId ? "CST-KMJ-001-v1" : null,
+            EffectiveDate = fgId == KemejaId ? MockCostingStore.Today.AddDays(-30) : null,
+        };
     }
 
     public Task<FgTariffGridDto> GetTariffsAsync(Guid fgId, CancellationToken ct = default)

@@ -132,6 +132,14 @@ else
                         @if (!c.Ok && !string.IsNullOrEmpty(c.FixTarget)) { <a href="@c.FixTarget">Perbaiki ▸</a> }</li>
                 }
             </ul>
+            @if (_release.CostingCode is { } costing)
+            {
+                <p>Tarif: @costing (berlaku sejak @IdFormat.Date(_release.CostingEffectiveDate)).</p>
+            }
+            @if (_release.ScheduledCostingCode is not null)
+            {
+                <MessageBar Kind="warning" Closable="false">Tarif baru berlaku mulai @IdFormat.Date(_release.ScheduledDate). WO yang dirilis hari ini memakai tarif saat ini.</MessageBar>
+            }
             <p>Snapshot: @_release.RoutingStepCount langkah routing dan @_release.TariffCellCount sel tarif. <strong>Routing dan tarif dibekukan dan tidak dapat diubah.</strong></p>
         }
     </ConfirmDialog>

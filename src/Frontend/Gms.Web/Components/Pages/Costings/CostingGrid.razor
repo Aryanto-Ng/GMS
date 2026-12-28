@@ -1,0 +1,134 @@
+@* Grid Proses × Size (Costing-UI.md 5): mode isian (waktu + rate + adj, tarif pratinjau), hanya-baca, atau perbandingan dengan versi sebelumnya. *@
+<div class="gms-matrix-wrap">
+    <table class="gms-matrix compact gms-costing" role="grid">
+        <caption class="gms-sr-only">@(Compare is null ? "Waktu standar dan tarif per proses dan size" : "Perbandingan dengan versi sebelumnya")</caption>
+        <thead>
+            <tr>
+                <th scope="col" class="gms-matrix-rowhead">Proses</th>
+                <th scope="col" class="num">Rate/detik</th>
+                <th scope="col" class="num">Adj %</th>
+                @foreach (var size in Form.Sizes) { <th scope="col" class="num">@size.Code</th> }
+                @if (Editable) { <th scope="col">Isi semua</th> }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Form.Rows)
+            {
+                var rate = CostingInput.Rate(row.Rate);
+                var adj = CostingInput.Adjustment(row.Adjustment);
+                <tr>
+                    <th scope="row" class="gms-matrix-rowhead">@row.Name</th>
+                    <td class="num">
+                        @if (Editable)
+                        {
+                            <input type="text" inputmode="decimal" autocomplete="off" aria-label="@($"{row.Name}, rate per detik")" aria-invalid="@(rate.Error is null ? null : "true")"
+                                   value="@row.Rate" @oninput="e => Set(() => row.Rate = Text(e))" />
+                            @if (rate.Error is not null) { <div class="gms-cellmsg error">@rate.Error</div> }
+                        }
+                        else { @(row.Rate.Length == 0 ? "—" : row.Rate) }
+                    </td>
+                    <td class="num">
+                        @if (Editable)
+                        {
+                            <input type="text" inputmode="decimal" autocomplete="off" aria-label="@($"{row.Name}, adjustment persen")" aria-invalid="@(adj.Error is null ? null : "true")"
+                                   value="@row.Adjustment" @oninput="e => Set(() => row.Adjustment = Text(e))" />
+                            @if (adj.Error is not null) { <div class="gms-cellmsg error">@adj.Error</div> }
+                        }
+                        else { @row.Adjustment }
+                    </td>
+                    @foreach (var size in Form.Sizes)
+                    {
+                        var seconds = CostingInput.Seconds(row.Seconds.GetValueOrDefault(size.Id));
+                        var tariff = Form.Tariff(row, size.Id);
+                        var old = Compare?.Cells.FirstOrDefault(c => c.ProcessId == row.ProcessId && c.SizeId == size.Id);
+                        var changed = Compare is not null && old?.Tariff != tariff;
+                        var tariffId = $"{_id}-{row.ProcessId:N}-{size.Id:N}";
+                        <td class="num @(changed ? "gms-changed" : null) @(Editable && seconds.Value is null ? "gms-cell warning" : null)">
+                            @if (Editable)
+                            {
+                                <input type="text" inputmode="decimal" autocomplete="off" aria-label="@($"{row.Name}, size {size.Code}, waktu standar detik")"
+                                       aria-describedby="@tariffId" aria-invalid="@(seconds.Error is null ? null : "true")"
+                                       value="@row.Seconds.GetValueOrDefault(size.Id)" @oninput="e => Set(() => row.Seconds[size.Id] = Text(e))" />
+                                @if (seconds.Error is not null) { <div class="gms-cellmsg error">@seconds.Error</div> }
+                                <div class="gms-cellmax" id="@tariffId">@CostingInput.Money(tariff)</div>
+                            }
+                            else if (Compare is not null)
+                            {
+                                <div>@(old?.StandardSeconds is { } o ? CostingInput.Format(o) : "—") → @(seconds.Value is { } n ? CostingInput.Format(n) : "—") dtk</div>
+                                <div>@CostingInput.Money(old?.Tariff) → @CostingInput.Money(tariff)</div>
+                                @if (CostingInput.Delta(old?.Tariff, tariff) is { } delta)
+                                {
+                                    <div aria-hidden="true">@delta.Visible</div>
+                                    <span class="gms-sr-only">@delta.Spoken</span>
+                                }
+                            }
+                            else
+                            {
+                                <div>@(seconds.Value is { } s ? $"{CostingInput.Format(s)} dtk" : "—")</div>
+                                <div class="gms-cellmax">@CostingInput.Money(tariff)</div>
+                            }
+                        </td>
+                    }
+                    @if (Editable)
+                    {
+                        <td>
+                            <div class="gms-inline">
+                                <input type="text" inputmode="decimal" autocomplete="off" aria-label="@($"{row.Name}, detik untuk semua size")" value="@row.Fill" @oninput="e => row.Fill = Text(e)" />
+                                <GmsButton Type="@BtnKind.Default" Icon="arrow-right" AriaLabel="@($"Isi semua size {row.Name} dengan nilai ini")" Title="Isi semua size"
+                                           Disabled="@(CostingInput.Seconds(row.Fill).Value is null)" OnClick="() => FillAsync(row)" />
+                            </div>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr>
+                <th scope="row" class="gms-matrix-rowhead">Total per pcs</th>
+                <td></td>
+                <td></td>
+                @foreach (var size in Form.Sizes)
+                {
+                    var total = Form.Total(size.Id);
+                    var before = Compare?.Totals.FirstOrDefault(t => t.SizeId == size.Id)?.Total;
+                    <td class="num">
+                        @if (Compare is null) { <strong>@CostingInput.Money(total)</strong> }
+                        else
+                        {
+                            <div><strong>@CostingInput.Money(before) → @CostingInput.Money(total)</strong></div>
+                            @if (CostingInput.Delta(before, total) is { } delta)
+                            {
+                                <div aria-hidden="true">@delta.Visible</div>
+                                <span class="gms-sr-only">@delta.Spoken</span>
+                            }
+                        }
+                    </td>
+                }
+                @if (Editable) { <td></td> }
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+@code {
+    private static int _counter;
+    private readonly string _id = $"gms-cost-{Interlocked.Increment(ref _counter)}";
+
+    [Parameter, EditorRequired] public CostingForm Form { get; set; } = default!;
+
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>Terisi = mode perbandingan.</summary>
+    [Parameter] public CostingComparison? Compare { get; set; }
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
+
+    private Task Set(Action change) { change(); return OnChanged.InvokeAsync(); }
+
+    private Task FillAsync(CostingForm.Row row) => Set(() =>
+    {
+        foreach (var size in Form.Sizes) { row.Seconds[size.Id] = row.Fill; }
+    });
+}

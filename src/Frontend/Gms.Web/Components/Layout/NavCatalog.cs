@@ -120,6 +120,12 @@ public static class NavCatalog
                 A("import.materials", "Impor Material", "Muat material dari CSV", "/master/materials/import", Permissions.MasterData.Material.Import, "csv bahan"),
                 A("import.workers", "Impor Pekerja", "Muat pekerja dari CSV", "/master/workers/import", Permissions.MasterData.Pekerja.Import, "csv karyawan"),
             ]),
+            new("Costing",
+            [
+                P("cost.list", "Daftar Costing", "Waktu standar, rate, dan approval tarif", "/costing", Permissions.Costing.View, "costing tarif upah approval"),
+                P("cost.mass", "Perubahan Biaya Massal", "Ubah rate banyak FG sekaligus", "/costing/massal", Permissions.Costing.GlobalChange.View, "massal rate persen"),
+                A("cost.new", "Buat Costing", "Versi costing baru untuk sebuah FG", "/costing/baru", Permissions.Costing.Create, "tambah costing tarif"),
+            ]),
         ]),
         new("admin", "Administrasi", "safety",
         [

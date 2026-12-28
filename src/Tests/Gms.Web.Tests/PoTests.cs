@@ -230,7 +230,7 @@ public sealed class MockPoTests
     [Fact]
     public async Task Filter_cepat_Terlambat_JatuhTempo7_PoCustomerKosong_dan_SisaRencana_dihitung_server()
     {
-        _pos.Today = () => new DateOnly(2026, 12, 30); // semua tanggal kirim seed sudah lewat
+        _pos.Today = () => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(90); // semua tanggal kirim seed sudah lewat
         Assert.Equal(1, (await _pos.ListAsync(new PoListQuery { Terlambat = true })).TotalCount);
         Assert.True((await _pos.ListAsync(new PoListQuery { Terlambat = true })).Items[0].HasLateLines);
         _pos.Today = () => DateOnly.FromDateTime(DateTime.UtcNow);

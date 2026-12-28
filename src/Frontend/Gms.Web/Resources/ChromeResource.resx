@@ -146,4 +146,11 @@
   <data name="Status.Belum Mulai" xml:space="preserve"><value>Belum Mulai</value></data>
   <data name="Status.Berjalan" xml:space="preserve"><value>Berjalan</value></data>
   <data name="Status.Selesai" xml:space="preserve"><value>Selesai</value></data>
+  <data name="Nav.Group.Costing" xml:space="preserve"><value>Costing</value></data>
+  <data name="Nav.cost.list.Label" xml:space="preserve"><value>Daftar Costing</value></data>
+  <data name="Nav.cost.list.Desc" xml:space="preserve"><value>Waktu standar, rate, dan approval tarif</value></data>
+  <data name="Nav.cost.mass.Label" xml:space="preserve"><value>Perubahan Biaya Massal</value></data>
+  <data name="Nav.cost.mass.Desc" xml:space="preserve"><value>Ubah rate banyak FG sekaligus</value></data>
+  <data name="Nav.cost.new.Label" xml:space="preserve"><value>Buat Costing</value></data>
+  <data name="Nav.cost.new.Desc" xml:space="preserve"><value>Versi costing baru untuk sebuah FG</value></data>
 </root>

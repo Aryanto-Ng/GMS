@@ -1,5 +1,8 @@
 @using Gms.Web.Infrastructure.Format
+@using Gms.Web.Components.Pages.Costings
 @inject IFgApi Fgs
+@inject ICostingApi Costings
+@inject AuthenticationStateProvider Auth
 
 <AsyncContent T="FgTariffGridDto" Key="@Fg.Id.ToString()" Loader="LoadAsync" IsEmpty="g => g.Sizes.Count == 0 || (g.InternalSteps.Count == 0 && g.VendorSteps.Count == 0)">
     <EmptyContent>
@@ -22,7 +25,20 @@
         </p>
         @if (grid.ScheduledCostingCode is { } scheduled)
         {
-            <p class="gms-warn" role="status"><GmsIcon Name="warning" /> Versi @scheduled terjadwal mulai @IdFormat.Date(grid.ScheduledDate!.Value).</p>
+            <MessageBar Kind="info">Tarif baru berlaku mulai @IdFormat.Date(grid.ScheduledDate!.Value) (<a href="@CostingLinks.Detail(scheduled)">@scheduled</a>).</MessageBar>
+        }
+        @if (CanViewCosting)
+        {
+            <div class="gms-inline">
+                @if ((OpenCode ?? grid.EffectiveCostingCode) is { } target)
+                {
+                    <a class="gms-btn gms-btn-default" href="@CostingLinks.Detail(target)">Buka Costing</a>
+                }
+                @if (OpenCode is null && _user.HasPermission(Permissions.Costing.Create) && Fg.IsActive)
+                {
+                    <GmsButton Type="@BtnKind.Default" Icon="plus" OnClick="() => _creating = true">Buat Costing</GmsButton>
+                }
+            </div>
         }
 
         <section class="gms-card" aria-labelledby="tariff-title">
@@ -73,13 +89,53 @@
                 }
             }
         </section>
+
+        @if (_history.Count > 0)
+        {
+            <section class="gms-card" aria-labelledby="costing-history">
+                <h2 id="costing-history">Riwayat costing</h2>
+                <table class="gms-table compact">
+                    <caption class="gms-sr-only">Riwayat versi costing</caption>
+                    <thead><tr><th scope="col">Kode</th><th scope="col">Status</th><th scope="col">Mulai berlaku</th><th scope="col">Diajukan</th><th scope="col">Diputuskan</th><th scope="col">Alasan</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in _history)
+                        {
+                            <tr>
+                                <th scope="row"><a href="@CostingLinks.Detail(h.Code)">@h.Code</a></th>
+                                <td><StatusBadge Value="@h.Status" /></td>
+                                <td>@IdFormat.Date(h.EffectiveDate)</td>
+                                <td>@(h.SubmittedByName ?? "—")</td>
+                                <td>@(h.DecidedByName ?? "—")</td>
+                                <td>@(h.DecisionReason ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
     </ChildContent>
 </AsyncContent>
+
+<CostingCreateDialog Open="_creating" OpenChanged="o => _creating = o" FgId="Fg.Id" />
 
 @code {
     [Parameter, EditorRequired] public FgDto Fg { get; set; } = default!;
 
     [Parameter] public EventCallback<FgTab> OnGoto { get; set; }
 
-    private Task<FgTariffGridDto> LoadAsync(CancellationToken ct) => Fgs.GetTariffsAsync(Fg.Id, ct);
+    private System.Security.Claims.ClaimsPrincipal _user = new();
+    private IReadOnlyList<CostingHistoryItem> _history = [];
+    private bool _creating;
+
+    private bool CanViewCosting => _user.HasPermission(Permissions.Costing.View);
+
+    private string? OpenCode => _history.FirstOrDefault(h => h.Status is CostingDisplayStatus.Draft
+        or CostingDisplayStatus.PendingApproval or CostingDisplayStatus.Rejected)?.Code;
+
+    private async Task<FgTariffGridDto> LoadAsync(CancellationToken ct)
+    {
+        _user = (await Auth.GetAuthenticationStateAsync()).User;
+        _history = CanViewCosting ? await Costings.GetHistoryAsync(Fg.Id, ct) : [];
+        return await Fgs.GetTariffsAsync(Fg.Id, ct);
+    }
 }

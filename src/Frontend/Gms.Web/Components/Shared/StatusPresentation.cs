@@ -1,3 +1,4 @@
+using Gms.Shared.Costings;
 using Gms.Shared.Enums;
 
 namespace Gms.Web.Components.Shared;
@@ -22,6 +23,17 @@ public sealed record StatusPresentation(string Label, string Tone, string? Icon,
         DocStatus.Voided => new("Voided", "t-obs", "ban", "Dokumen dibatalkan; tidak dihitung.", Strike: true),
         PayrollStatus.Open => new("Open", "t-prog", null),
         PayrollStatus.Closed => new("Closed", "t-ok", "lock", "Periode ditutup dan tidak dapat dibuka kembali."),
+        CostingDisplayStatus.Draft => new("Draft", "t-proc", null),
+        CostingDisplayStatus.PendingApproval => new("Pending Approval", "t-prog", null),
+        CostingDisplayStatus.Scheduled => new("Terjadwal", "t-proc", "clock"),
+        CostingDisplayStatus.Active => new("Active", "t-ok", "check"),
+        CostingDisplayStatus.Superseded => new("Superseded", "t-obs", null),
+        CostingDisplayStatus.Rejected => new("Rejected", "t-warn", "alert"),
+        CostingDisplayStatus.Cancelled => new("Cancelled", "t-obs", "ban"),
+        CostingDisplayStatus.Discarded => new("Discarded", "t-obs", "ban"),
+        GlobalChangeStatus.Draft => new("Draft", "t-proc", null),
+        GlobalChangeStatus.Applied => new("Applied", "t-ok", "check-circle"),
+        GlobalChangeStatus.Cancelled => new("Cancelled", "t-obs", "ban"),
         "late" => new("Terlambat", "t-err", "clock"),
         "due-soon" => new("Jatuh tempo", "t-warn", "alert"),
         "no-number" => new("Belum ada", "t-warn", "alert"),

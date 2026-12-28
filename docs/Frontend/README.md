@@ -25,8 +25,14 @@ Acuan visual TUNGGAL: `docs/Design.md` v2.0 (Microsoft Fluent 2) dan `docs/Desig
 ## Komponen (Design.md 13; pemetaan dari nama lama di `_Foundation-UI.md` bagian 8)
 `GmsButton` (Default/Primary/Link, `Danger`, `Loading`, `Icon`, `AriaLabel`), `GmsIcon` (set SVG sendiri `GmsIcons`; nama alias Ant dipertahankan), `StatusBadge` + `StatusPresentation` (peta 6 warna `t-proc/t-prog/t-ok/t-obs/t-err/t-warn`; Cancelled/Void abu), `StatTile`, `PageHeader`, `ProblemBanner`/`FormSummary` (MessageBar), `ConfirmDialog` (Dialog 480px; **lebar 720px** otomatis bila ada pratinjau dampak; fokus terkurung + Esc lewat `ConfirmDialog.razor.js`; `CancelText`), `ToastHost` + `IGmsToast`/`GmsToast`, `EmptyState`/`ErrorState`/`SkeletonRows`, `PagerBar`, `QtyGrid`, `ProgressMatrix`, `StackedProgress`, `ImportWizard`, `MasterList<T>`, `TextField`/`LookupSelect`, `AsyncContent`. Tabel memakai kelas `gms-table`.
 
+## Costing FG (FSD Costing v1.0, `docs/Design/Costing-UI.md`)
+- Layar di `Components/Pages/Costings/`: daftar (`/costing`), detail/approval (`/costing/{*Kode}`), perubahan massal (`/costing/massal`, `/costing/massal/{*Kode}`, `baru` = dokumen baru). Kode FG bebas karakter: rute catch-all dan tiap segmen tautan di-escape (`CostingLinks`).
+- `Services/Api/CostingApis.cs` (Http) dan `MockCostingApi.cs` (Mock, data bersama di `MockCostingStore`). Aksi yang tampil mengikuti `AllowedActions` dari server; pratinjau tarif memakai `CostingMath` dari `Gms.Shared`.
+- Tab Tarif FG hanya-baca; ekspor Excel master lewat parameter `ExportPermission`/`OnExport` pada `MasterList<T>`.
+- Teks isi layar modul ini masih Indonesia; hanya navigasi dan status yang diterjemahkan.
+
 ## Tes
-- bUnit: 452 lulus; E2E: 48 lulus (`dotnet test --project src/Tests/Gms.Web.Tests`). Pemilih: tombol `button.gms-btn`; dialog `.gms-dialog-wrap`, `.gms-dialog-body`, `.gms-dialog-footer`; badge `.gms-tag.t-*`.
+- bUnit: 442 lulus; E2E: 50 lulus (`dotnet test --project src/Tests/Gms.Web.Tests`). Pemilih: tombol `button.gms-btn`; dialog `.gms-dialog-wrap`, `.gms-dialog-body`, `.gms-dialog-footer`; badge `.gms-tag.t-*`.
 - E2E: Playwright terhadap Postgres + API + Web nyata (`ShellE2ETests`: panel navigasi, pencarian header, tab menjaga isi form dan konfirmasi tutup, tema terang saja). `ScreenshotE2ETests` menangkap layar bila `GMS_SHOTS_DIR` diisi (peninjauan visual).
 - Bila `Gms.Api`/`Gms.Web` sedang berjalan dan mengunci `bin/`, bangun dan uji ke jalur lain: `-p:UseArtifactsOutput=true -p:ArtifactsPath=<folder>` (E2E mencari keluaran dengan tata letak itu).
 

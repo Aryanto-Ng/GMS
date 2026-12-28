@@ -1,0 +1,185 @@
+@page "/costing"
+@attribute [Authorize(Policy = PermissionPolicyProvider.Prefix + Permissions.Costing.View)]
+@inject ICostingApi Costings
+@inject ICustomerApi Customers
+@inject ApiErrorHandler Errors
+@inject FileDownloader Downloader
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Daftar Costing · GMS</PageTitle>
+
+<PageHeader Title="Daftar Costing" Breadcrumbs="@(new PageHeader.Crumb[] { new("Master Data"), new("Daftar Costing") })">
+    <Actions>
+        @if (_user.HasPermission(Permissions.Costing.Export))
+        {
+            <GmsButton Type="@BtnKind.Default" Icon="download" OnClick="ExportAsync">Ekspor Excel</GmsButton>
+        }
+        @if (_user.HasPermission(Permissions.Costing.Create))
+        {
+            <GmsButton Type="@BtnKind.Primary" Icon="plus" OnClick="() => _creating = true">Buat Costing</GmsButton>
+        }
+    </Actions>
+</PageHeader>
+
+<ProblemBanner Problem="_problem" />
+
+<div class="gms-toolbar" role="search">
+    <div class="gms-field">
+        <label for="cost-q">Cari FG atau kode costing</label>
+        <input id="cost-q" type="search" value="@_q" @onchange="e => Apply(() => _q = e.Value?.ToString())" />
+    </div>
+    @if (_customers.Count > 0)
+    {
+        <div class="gms-field">
+            <label for="cost-customer">Customer</label>
+            <select id="cost-customer" @onchange="e => Apply(() => _customer = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                <option value="">Semua customer</option>
+                @foreach (var c in _customers) { <option value="@c.Id" selected="@(_customer == c.Id)">@c.Name</option> }
+            </select>
+        </div>
+    }
+    <GmsButton Type="@BtnKind.Default" OnClick="Reset">Reset</GmsButton>
+</div>
+
+<StatusChips Label="Filter status" Selected="@_filter" SelectedChanged="v => Apply(() => _filter = v ?? string.Empty)" Counts="_counts" Options="Chips" />
+
+@if (_filter == WithoutTariff)
+{
+    <AsyncContent T="PagedResult<FgWithoutTariffItem>" Key="@($"w|{_page}|{_q}|{_customer}")" Loader="LoadWithoutAsync" IsEmpty="r => r.TotalCount == 0">
+        <EmptyContent><EmptyState Title="Semua FG aktif sudah punya tarif berlaku" /></EmptyContent>
+        <ChildContent Context="result">
+            <table class="gms-table">
+                <caption class="gms-sr-only">FG tanpa tarif berlaku</caption>
+                <thead><tr><th scope="col">Kode FG</th><th scope="col">Nama</th><th scope="col">Keterangan</th><th scope="col">Aksi</th></tr></thead>
+                <tbody>
+                    @foreach (var fg in result.Items)
+                    {
+                        <tr>
+                            <th scope="row"><a href="/master/fgs/@fg.FgId">@fg.FgCode</a></th>
+                            <td>@fg.FgName</td>
+                            <td>@(fg.ScheduledDate is { } d ? $"Terjadwal mulai {IdFormat.Date(d)}" : "Belum ada versi berlaku")</td>
+                            <td>
+                                @if (fg.OpenCostingCode is { } open)
+                                {
+                                    <a href="@CostingLinks.Detail(open)">Buka @open</a>
+                                }
+                                else if (_user.HasPermission(Permissions.Costing.Create))
+                                {
+                                    <GmsButton Type="@BtnKind.Link" OnClick="() => Create(fg.FgId)">Buat costing</GmsButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <PagerBar Page="result.Page" PageSize="result.PageSize" TotalCount="result.TotalCount" PageChanged="p => _page = p" />
+        </ChildContent>
+    </AsyncContent>
+}
+else
+{
+    <AsyncContent T="PagedResult<CostingListItem>" Key="@($"{_page}|{_q}|{_customer}|{_filter}")" Loader="LoadAsync" IsEmpty="r => r.TotalCount == 0">
+        <EmptyContent>
+            @if (string.IsNullOrEmpty(_q) && _customer is null && _filter.Length == 0)
+            {
+                <EmptyState Title="Belum ada costing" ActionText="@(_user.HasPermission(Permissions.Costing.Create) ? "Buat costing pertama" : null)" OnAction="() => _creating = true" />
+            }
+            else
+            {
+                <EmptyState Title="Tidak ada costing untuk filter ini" ActionText="Reset filter" OnAction="Reset" />
+            }
+        </EmptyContent>
+        <ChildContent Context="result">
+            <table class="gms-table">
+                <caption class="gms-sr-only">Daftar costing</caption>
+                <thead><tr><th scope="col">Kode</th><th scope="col">FG</th><th scope="col">Versi</th><th scope="col">Status</th><th scope="col">Mulai berlaku</th><th scope="col">Diajukan</th></tr></thead>
+                <tbody>
+                    @foreach (var c in result.Items)
+                    {
+                        <tr>
+                            <th scope="row"><a href="@CostingLinks.Detail(c.Code)">@c.Code</a></th>
+                            <td>@c.FgCode @c.FgName</td>
+                            <td>@c.Version</td>
+                            <td><StatusBadge Value="@c.Status" /></td>
+                            <td>@IdFormat.Date(c.EffectiveDate)</td>
+                            <td>@(c.SubmittedByName ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <PagerBar Page="result.Page" PageSize="result.PageSize" TotalCount="result.TotalCount" PageChanged="p => _page = p" />
+        </ChildContent>
+    </AsyncContent>
+}
+
+<CostingCreateDialog Open="_creating" OpenChanged="o => { _creating = o; if (!o) _createFor = null; }" FgId="_createFor" />
+
+@code {
+    private const string WithoutTariff = "without";
+
+    private static readonly StatusChips.Option[] Chips =
+    [
+        new(string.Empty, "Semua"), new(nameof(CostingDisplayStatus.Draft), "Draft"), new(nameof(CostingDisplayStatus.PendingApproval), "Pending Approval"),
+        new(nameof(CostingDisplayStatus.Scheduled), "Terjadwal"), new(nameof(CostingDisplayStatus.Active), "Active"),
+        new(nameof(CostingDisplayStatus.Rejected), "Rejected"), new(WithoutTariff, "Tanpa tarif berlaku"),
+    ];
+
+    private System.Security.Claims.ClaimsPrincipal _user = new();
+    private IReadOnlyList<LookupItem> _customers = [];
+    private Dictionary<string, int?> _counts = [];
+    private GmsProblemDetails? _problem;
+    private string _filter = string.Empty;
+    private string? _q;
+    private Guid? _customer, _createFor;
+    private int _page = 1;
+    private bool _creating;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _user = (await Auth.GetAuthenticationStateAsync()).User;
+        try
+        {
+            _customers = await Customers.LookupAsync(null);
+        }
+        catch (ApiException)
+        {
+            // tanpa izin master Customer: filter customer disembunyikan
+        }
+    }
+
+    private CostingListQuery Query() => new()
+    {
+        Page = _page, Q = _q, CustomerId = _customer,
+        Status = Enum.TryParse<CostingDisplayStatus>(_filter, out var status) ? status : null,
+    };
+
+    private async Task CountsAsync(CancellationToken ct)
+    {
+        var counts = await Costings.GetCountsAsync(_q, _customer, ct);
+        _counts = counts.ByStatus.ToDictionary(p => p.Key.ToString(), p => (int?)p.Value);
+        _counts[string.Empty] = counts.ByStatus.Values.Sum();
+        _counts[WithoutTariff] = counts.WithoutTariff;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task<PagedResult<CostingListItem>> LoadAsync(CancellationToken ct)
+    {
+        await CountsAsync(ct);
+        return await Costings.ListAsync(Query(), ct);
+    }
+
+    private async Task<PagedResult<FgWithoutTariffItem>> LoadWithoutAsync(CancellationToken ct)
+    {
+        await CountsAsync(ct);
+        return await Costings.ListWithoutTariffAsync(Query(), ct);
+    }
+
+    private void Apply(Action change) { change(); _page = 1; }
+
+    private void Reset() { _q = null; _customer = null; _filter = string.Empty; _page = 1; }
+
+    private void Create(Guid fgId) { _createFor = fgId; _creating = true; }
+
+    private async Task ExportAsync() =>
+        _problem = await Errors.RunAsync(async () => await Downloader.SaveAsync(await Costings.ExportAsync(Query())));
+}

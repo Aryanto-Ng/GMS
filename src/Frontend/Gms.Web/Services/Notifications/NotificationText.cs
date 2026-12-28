@@ -128,7 +128,7 @@ public static class NotificationLinks
             NotificationTargetKind.OutputEntry => "/production/history",
             NotificationTargetKind.StockLedger => StockLedger(target.Id),
             NotificationTargetKind.UserList => "/admin/users",
-            NotificationTargetKind.Costing => $"/costing/{Uri.EscapeDataString(target.Id)}",
+            NotificationTargetKind.Costing => Api.CostingLinks.Detail(target.Id),
             _ => "/",
         };
     }

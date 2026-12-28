@@ -3,12 +3,15 @@
 @inject IFgApi Fgs
 @inject NavigationManager Nav
 @inject IGmsToast Toasts
+@inject IMasterExportApi Exports
+@inject FileDownloader Downloader
 
 <PageTitle>FG · GMS</PageTitle>
 
 <MasterList TItem="FgListItem" Title="FG" Noun="FG" Loader="Fgs.ListAsync" IsActive="d => d.IsActive" Label="d => d.Name" SetActive="ToggleAsync"
             CreatePermission="@Permissions.MasterData.FG.Create" DeactivatePermission="@Permissions.MasterData.FG.Deactivate" ImportPermission="@Permissions.MasterData.FG.Import" ImportHref="/master/fgs/import"
             OnCreate="@(() => Nav.NavigateTo("/master/fgs/new"))" RowLink="FgLink"
+            ExportPermission="@Permissions.MasterData.FG.Export" OnExport="async q => await Downloader.SaveAsync(await Exports.ExportAsync(MasterExportEntity.Fgs, q))"
             ExtraKey="@(_readyOnly ? "ready" : null)" QueryFactory="q => new FgListQuery { Page = q.Page, PageSize = q.PageSize, Q = q.Q, Status = q.Status, ReadyOnly = _readyOnly }">
     <ExtraFilters>
         <div class="gms-field">

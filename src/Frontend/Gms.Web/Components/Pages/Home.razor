@@ -1,6 +1,7 @@
 @page "/"
 @inject AuthenticationStateProvider Auth
 @inject IDashboardApi Dashboard
+@inject ICostingDashboardApi Costing
 
 <PageTitle>Beranda · GMS</PageTitle>
 
@@ -85,6 +86,21 @@
                     <p class="gms-big">@IdFormat.Qty(context.Qty) pcs · @context.PoCount PO</p>
                 </DashboardCard>
                 break;
+            case "Costing":
+                <DashboardCard T="CostingPendingWidget" Title="Menunggu Approval" Permission="@Permissions.Costing.Approve" Loader="Costing.GetPendingAsync" Href="/costing" Icon="clock" Refresh="_refresh" SizeClass="medium">
+                    <p class="gms-big">@context.Count <small>costing</small></p>
+                    <ul>@foreach (var i in context.Oldest) { <li><a href="@CostingLinks.Detail(i.Code)">@i.Code</a> · @IdFormat.DateTime(i.At)</li> }</ul>
+                </DashboardCard>
+                <DashboardCard T="CostingSummaryWidget" Title="Ringkasan Costing" Permission="@Permissions.Costing.View" Loader="Costing.GetSummaryAsync" Href="/costing" Icon="chart" Refresh="_refresh" SizeClass="wide">
+                    <ChartStack AriaLabel="Costing per status" Segments="@(new[] { new ChartStack.Seg("Draft", context.Draft, "--k1"), new ChartStack.Seg("Pending Approval", context.PendingApproval, "--k8"), new ChartStack.Seg("Rejected", context.Rejected, "--k5") })" />
+                    <p>@context.FgWithoutTariff FG tanpa tarif berlaku</p>
+                    <ul>@foreach (var i in context.Recent) { <li><a href="@CostingLinks.Detail(i.Code)">@i.Code</a> <StatusBadge Value="@CostingBadge(i.Status)" /> @(i.ActorName ?? "—")</li> }</ul>
+                </DashboardCard>
+                <DashboardCard T="CostingMineWidget" Title="Ajuan Saya" Permission="@Permissions.Costing.Submit" Loader="Costing.GetMineAsync" Href="/costing" Icon="person" Refresh="_refresh" SizeClass="medium">
+                    <p>Draft <strong>@context.Draft</strong> · Pending Approval <strong>@context.PendingApproval</strong> · Rejected <strong>@context.Rejected</strong></p>
+                    <ul>@foreach (var i in context.Items) { <li><a href="@CostingLinks.Detail(i.Code)">@i.Code</a> <StatusBadge Value="@CostingBadge(i.Status)" /></li> }</ul>
+                </DashboardCard>
+                break;
             case "Gudang":
                 <DashboardCard T="StockSummaryWidget" Title="Stok FG" Permission="@Permissions.StokFG.View" Loader="Dashboard.GetStockSummaryAsync" Href="/stock" Icon="box" Refresh="_refresh" SizeClass="wide">
                     <p class="gms-big">@IdFormat.Qty(context.OnHand) <small>pcs fisik</small></p>
@@ -123,6 +139,7 @@
     [
         ("Produksi", [Gms.Shared.Security.Permissions.ProductionOutput.View, Gms.Shared.Security.Permissions.WorkOrder.View, Gms.Shared.Security.Permissions.VendorJob.View, Gms.Shared.Security.Permissions.SerahTerimaFG.View]),
         ("Penjualan", [Gms.Shared.Security.Permissions.CustomerPO.View]),
+        ("Costing", [Gms.Shared.Security.Permissions.Costing.Approve, Gms.Shared.Security.Permissions.Costing.View, Gms.Shared.Security.Permissions.Costing.Submit]),
         ("Gudang", [Gms.Shared.Security.Permissions.StokFG.View]),
         ("Penggajian", [Gms.Shared.Security.Permissions.Payroll.View]),
         ("Administrasi", [Gms.Shared.Security.Permissions.AccessManagement.AuditLog.View]),
@@ -133,6 +150,16 @@
     private List<(string Label, string Href)> _quick = [];
     private int _widgetCount, _refresh;
     private List<(string Text, string Href, string Tone, string Icon)> _chips = [];
+
+    private static CostingDisplayStatus CostingBadge(CostingStatus status) => status switch
+    {
+        CostingStatus.Draft => CostingDisplayStatus.Draft,
+        CostingStatus.PendingApproval => CostingDisplayStatus.PendingApproval,
+        CostingStatus.Rejected => CostingDisplayStatus.Rejected,
+        CostingStatus.Cancelled => CostingDisplayStatus.Cancelled,
+        CostingStatus.Discarded => CostingDisplayStatus.Discarded,
+        _ => CostingDisplayStatus.Active,
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -149,7 +176,7 @@
             ("Input Output", "/production/output", Permissions.ProductionOutput.Create), ("Kirim/Terima Vendor", "/production/vendor", Permissions.VendorJob.Create),
             ("Serah Terima FG", "/handovers/fg/new", Permissions.SerahTerimaFG.Create), ("Serah Terima Material", "/handovers/material/new", Permissions.SerahTerimaMaterial.Create),
             ("Buat PO", "/purchase-orders/new", Permissions.CustomerPO.Create), ("Buat Surat Jalan", "/deliveries/new", Permissions.Pengiriman.Create),
-            ("Buat WO", "/work-orders/new", Permissions.WorkOrder.Create),
+            ("Buat WO", "/work-orders/new", Permissions.WorkOrder.Create), ("Buat Costing", "/costing/baru", Permissions.Costing.Create),
         }.Where(q => user.HasPermission(q.Item3)).Select(q => (q.Item1, q.Item2)).ToList();
     }
 

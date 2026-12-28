@@ -1,0 +1,63 @@
+@inject ICostingApi Costings
+@inject ApiErrorHandler Errors
+@inject NavigationManager Nav
+
+@* Costing baru (Costing-UI.md 4): pilih FG; sumber salinan ditampilkan; FG dengan versi terbuka tidak dapat dibuatkan versi baru. *@
+<ConfirmDialog Open="Open" OpenChanged="o => OpenChanged.InvokeAsync(o)" ShowReason="false" Danger="false" Title="Buat Costing"
+              ConfirmText="Buat Draft" CanConfirm="@(Selected is { OpenCostingCode: null })" OnConfirm="CreateAsync">
+    @if (_problem is not null)
+    {
+        <ProblemBanner Problem="_problem" />
+    }
+    <LookupSelect Label="FG" Items="_items" Value="_fgId" ValueChanged="v => _fgId = v" Required="true" ShowCode="true" />
+    @if (Selected is { } option)
+    {
+        @if (option.OpenCostingCode is { } open)
+        {
+            <MessageBar Kind="info" Closable="false">FG ini masih memiliki versi terbuka. <a href="@CostingLinks.Detail(open)">Buka versi @open</a></MessageBar>
+        }
+        else
+        {
+            <p class="gms-note">@(option.SourceVersion is { } v ? $"Disalin dari versi {v}." : "Versi pertama: rate diisi dari rate bawaan Process, waktu standar kosong.")</p>
+        }
+    }
+</ConfirmDialog>
+
+@code {
+    private IReadOnlyList<CostingFgOption> _options = [];
+    private IReadOnlyList<LookupItem> _items = [];
+    private Guid? _fgId;
+    private bool _wasOpen;
+    private GmsProblemDetails? _problem;
+
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>FG yang sudah terpilih saat dialog dibuka (dari detail FG).</summary>
+    [Parameter] public Guid? FgId { get; set; }
+
+    private CostingFgOption? Selected => _options.FirstOrDefault(o => o.FgId == _fgId);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open && !_wasOpen)
+        {
+            _wasOpen = true;
+            _fgId = FgId;
+            _problem = await Errors.RunAsync(async () =>
+            {
+                _options = await Costings.GetFgOptionsAsync();
+                _items = _options.Select(o => new LookupItem(o.FgId, o.FgCode, o.FgName)).ToList();
+            });
+        }
+
+        _wasOpen = Open;
+    }
+
+    private async Task CreateAsync(string _)
+    {
+        var created = await Costings.CreateAsync(new CreateCostingRequest(_fgId!.Value));
+        Nav.NavigateTo(CostingLinks.Detail(created.Code));
+    }
+}

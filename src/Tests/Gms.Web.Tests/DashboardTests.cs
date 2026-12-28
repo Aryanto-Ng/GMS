@@ -24,7 +24,7 @@ public sealed class MockDashboardTests
     [Fact]
     public async Task Widget_PO_selaras_dengan_filter_daftar_PO()
     {
-        _rig.Pos.Today = _rig.Dashboard.Today = () => new DateOnly(2026, 12, 30); // semua tanggal kirim sudah lewat
+        _rig.Pos.Today = _rig.Dashboard.Today = () => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(90); // semua tanggal kirim sudah lewat
 
         var late = await _rig.Dashboard.GetPoLateAsync();
         var listed = await _rig.Pos.ListAsync(new PoListQuery { Terlambat = true });

@@ -432,3 +432,8 @@ a.gms-cbar:hover { background: var(--bg3); text-decoration: none; }
 @media (max-width: 1365px) { .gms-dcard, .gms-dcard.small, .gms-dcard.medium, .gms-dcard.wide { grid-column: span 6; } }
 @media (max-width: 959px) { .gms-dcard, .gms-dcard.small, .gms-dcard.medium, .gms-dcard.wide { grid-column: span 12; } }
 @media (prefers-reduced-motion: reduce) { .gms-dcard, .gms-metric { transition: none; } .gms-dcard:hover, .gms-metric:hover { transform: none; } }
+
+/* Grid costing (Costing-UI.md 5): sel berubah pada perbandingan berlatar brand tipis. */
+.gms-matrix td.gms-changed { background: var(--brand-t); }
+.gms-costing .gms-inline { flex-wrap: nowrap; }
+fieldset.gms-plain { border: 0; margin: 0; padding: 0; min-width: 0; }

@@ -423,9 +423,8 @@ public sealed class FgPageTests : WebTestBase
         cut.FindAll(".gms-dialog-body select").Last().Change(MockFgApi.KemejaId.ToString());
         cut.FindAll(".gms-dialog-wrap button.gms-btn").Single(b => b.TextContent.Contains("Lanjut")).Click();
         cut.WaitForAssertion(() => Assert.Contains("Routing yang akan disalin", cut.Markup));
-        Assert.Contains("12 sel tarif akan disalin.", cut.Markup);
         cut.FindAll(".gms-dialog-wrap button.gms-btn").Single(b => b.TextContent.Contains("Lanjut")).Click();
-        cut.WaitForAssertion(() => Assert.Contains("belum memiliki routing/tarif", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("belum memiliki routing. Salinan", cut.Markup));
         LastDialogButton(cut).Click();
 
         cut.WaitForAssertion(() => Assert.True(Sync(_fgs.GetReadinessAsync(MockFgApi.CelanaId)).IsReady));

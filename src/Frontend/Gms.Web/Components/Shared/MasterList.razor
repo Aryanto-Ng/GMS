@@ -9,12 +9,18 @@
         {
             <GmsButton Type="@BtnKind.Primary" OnClick="OnCreate">Tambah @Noun</GmsButton>
         }
+        @if (OnExport is not null && Can(ExportPermission))
+        {
+            <GmsButton Type="@BtnKind.Default" Icon="download" OnClick="ExportAsync">Ekspor Excel</GmsButton>
+        }
         @if (ImportHref is not null && Can(ImportPermission))
         {
             <a class="gms-btn gms-btn-default" href="@ImportHref">Impor CSV</a>
         }
     </Actions>
 </PageHeader>
+
+<ProblemBanner Problem="_exportProblem" />
 
 <div class="gms-toolbar" role="search">
     <div class="gms-field">
@@ -91,6 +97,7 @@
     private int? _total;
     private int _refresh;
     private TItem? _target;
+    private GmsProblemDetails? _exportProblem;
     private System.Security.Claims.ClaimsPrincipal _user = new();
 
     /// <summary>Judul halaman (jamak, mis. "Satuan").</summary>
@@ -121,6 +128,11 @@
     [Parameter] public string? ImportPermission { get; set; }
 
     [Parameter] public string? ImportHref { get; set; }
+
+    [Parameter] public string? ExportPermission { get; set; }
+
+    /// <summary>Unduh Excel dengan filter yang sedang dipakai.</summary>
+    [Parameter] public Func<MasterListQuery, Task>? OnExport { get; set; }
 
     [Parameter] public EventCallback OnCreate { get; set; }
 
@@ -186,6 +198,20 @@
         catch (ApiException)
         {
             _counts = new Dictionary<string, int?>();
+        }
+    }
+
+    private async Task ExportAsync()
+    {
+        var query = new MasterListQuery { Q = _q, Status = _status };
+        try
+        {
+            _exportProblem = null;
+            await OnExport!(QueryFactory?.Invoke(query) ?? query);
+        }
+        catch (ApiException ex)
+        {
+            _exportProblem = ex.Problem;
         }
     }
 
