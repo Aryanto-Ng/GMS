@@ -187,7 +187,7 @@ Tidak ada halaman Static SSR baru. WebAssembly tidak dipakai.
 
 ## Enhancements
 
-### ENH-NT-01 — Notifikasi Approval Costing (Draft, menunggu persetujuan user)
+### ENH-NT-01 — Notifikasi Approval Costing (Disetujui user 2026-12-28)
 
 Sumber: `docs/FSD/Costing.md`.
 

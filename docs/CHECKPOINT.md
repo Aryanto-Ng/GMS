@@ -134,3 +134,17 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 > - [Frontend → QA] 2026-11-14: **BUG-003 diperbaiki:** `InteractiveServerRenderMode(prerender:false)` (muat data tidak lagi ganda), `System.Net.Http.HttpClient`=Warning di `appsettings.json` Web. E2E 49/49, bUnit 452/452. Siklus tanpa henti (poin 2) belum direproduksi, dipantau. **Ary: restart Gms.Web lalu uji login/Beranda.**
 
 > - [SA → User] 2026-12-28: **Draft FSD Costing v0.9** (`docs/FSD/Costing.md`, merge fitur PCMS F07-F11) + bab Enhancements di MasterData, AccessManagement, Beranda, Notifikasi. Tarif FG menjadi hasil costing yang disetujui; WO dan Payroll tidak berubah. User 2026-12-28: tarif memakai effective date (ditambahkan, termasuk ENH-WO-01); Q7-Q9 disetujui; Customer tidak diblokir. **Menunggu konfirmasi Q10** (tarif dipilih menurut tanggal rilis WO) sebelum v1.0. Belum ada perubahan kode.
+
+## Modul Aktif: Costing FG (merge PCMS)
+- **Tipe:** Baru + Enhancement (MasterData, AccessManagement, WorkOrder, Beranda, Notifikasi)
+- **Referensi FSD:** `docs/FSD/Costing.md` v1.0 dan bab Enhancements di lima FSD tersebut.
+- [x] **1. System Analyst:** FSD disetujui user (2026-12-28).
+- [ ] **2. UI/UX Designer**
+- [ ] **3. Architect**
+- [ ] **4. Backend Developer**
+- [ ] **5. Frontend Developer**
+- [ ] **7. QA Engineer**
+- [ ] **8. DevOps** (migrasi tarif lama menjadi costing versi 1)
+- [ ] **9. Security Engineer**
+
+> - [SA → UI/UX] FSD Costing v1.0 disetujui. Rancang: daftar dan riwayat costing, grid Proses × Size, halaman approval (perbandingan), Perubahan Biaya Massal, widget W-14 s.d. W-16, notifikasi NE-13 s.d. NE-15, grid tarif hanya-baca di detail FG, pratinjau rilis WO.

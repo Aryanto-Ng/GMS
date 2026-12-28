@@ -326,7 +326,7 @@ Tidak ada halaman Static SSR pada modul ini. WebAssembly **tidak dipakai** (peng
 
 ## Enhancements
 
-### ENH-MD-01 — Integrasi Costing (Draft, menunggu persetujuan user)
+### ENH-MD-01 — Integrasi Costing (Disetujui user 2026-12-28)
 
 Sumber: merge PCMS, lihat `docs/FSD/Costing.md`. Berlaku menggantikan butir terkait di atas.
 

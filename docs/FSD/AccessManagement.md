@@ -236,7 +236,7 @@ Global: **Interactive Server** menjadi default aplikasi untuk fase 1. WebAssembl
 
 ## Enhancements
 
-### ENH-AM-01 — Permission Costing (Draft, menunggu persetujuan user)
+### ENH-AM-01 — Permission Costing (Disetujui user 2026-12-28)
 
 Sumber: `docs/FSD/Costing.md`.
 

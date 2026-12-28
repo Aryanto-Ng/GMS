@@ -259,7 +259,7 @@ Tidak ada halaman Static SSR pada modul ini. WebAssembly **tidak dipakai**.
 
 ## Enhancements
 
-### ENH-WO-01 — Tarif berdasarkan effective date (Draft, menunggu persetujuan user)
+### ENH-WO-01 — Tarif berdasarkan effective date (Disetujui user 2026-12-28)
 
 Sumber: `docs/FSD/Costing.md`.
 

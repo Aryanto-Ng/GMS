@@ -3,7 +3,7 @@
 | Atribut | Nilai |
 |---|---|
 | Modul | Costing |
-| Versi | 0.9 (Draft, menunggu persetujuan user) |
+| Versi | 1.0 (Disetujui user 2026-12-28) |
 | Tipe | Modul Baru (merge fitur Synapse PCMS) |
 | Penulis | System Analyst |
 | Fase | 1 |
@@ -210,4 +210,4 @@ Usulan Role: **Staf** = View, Create, Edit, Submit, Discard. **Manajer** = View,
 | Q7 | Perubahan massal menaikkan rate per detik, bukan tarif hasil | **Disetujui** |
 | Q8 | Satu versi terbuka per FG; FG yang sudah punya versi terbuka dilewati oleh perubahan massal | **Disetujui** |
 | Q9 | Waktu standar maksimal 2 desimal | **Disetujui** |
-| Q10 | Versi tarif dipilih menurut **tanggal rilis WO**, bukan tanggal kerja output | Perlu konfirmasi |
+| Q10 | Versi tarif dipilih menurut **tanggal rilis WO**, bukan tanggal kerja output. Rilis WO adalah persetujuan WO; tidak ada langkah approve WO terpisah | **Disetujui** |

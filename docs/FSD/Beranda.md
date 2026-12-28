@@ -159,7 +159,7 @@ Beranda tidak menyimpan data sendiri. Seluruh angka adalah **hasil hitung (read 
 
 ## Enhancements
 
-### ENH-BR-01 — Widget Approval Costing (Draft, menunggu persetujuan user)
+### ENH-BR-01 — Widget Approval Costing (Disetujui user 2026-12-28)
 
 Sumber: `docs/FSD/Costing.md`. Area baru: **Costing**.
 
