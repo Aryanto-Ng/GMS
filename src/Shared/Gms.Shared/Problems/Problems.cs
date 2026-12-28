@@ -56,6 +56,17 @@ public static class ProblemCodes
     public const string LastAdministrator = "access.last-administrator";
     public const string CannotDeactivateSelf = "access.cannot-deactivate-self";
 
+    // Costing
+    public const string CostingIncomplete = "costing.incomplete";
+    public const string CostingOpenVersionExists = "costing.open-version-exists";
+    public const string CostingFgNotEligible = "costing.fg-not-eligible";
+    public const string CostingStatusInvalid = "costing.status-invalid";
+    public const string CostingEffectiveDateInvalid = "costing.effective-date-invalid";
+    public const string CostingStructureMismatch = "costing.structure-mismatch";
+    public const string CostingSelfApproval = "costing.self-approval";
+    public const string CostingNotSubmitter = "costing.not-submitter";
+    public const string CostingPreviewStale = "costing.preview-stale";
+
     // Master Data
     public const string MasterInUse = "master.in-use";
     public const string FgSizeHasTariffs = "fg.size-has-tariffs";

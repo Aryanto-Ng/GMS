@@ -70,7 +70,7 @@ public sealed class NotificationTests : WebTestBase
     }
 
     [Fact]
-    public void Semua_16_jenis_punya_judul_dan_keterangan_di_kedua_bahasa_tanpa_token_tersisa_dan_warna_badge_sesuai_peta()
+    public void Semua_19_jenis_punya_judul_dan_keterangan_di_kedua_bahasa_tanpa_token_tersisa_dan_warna_badge_sesuai_peta()
     {
         var text = Services.GetRequiredService<NotificationText>();
         foreach (var culture in new[] { "id-ID", "en-US" })
@@ -248,7 +248,7 @@ public sealed class NotificationTests : WebTestBase
         using var culture = new Culture("id-ID"); // bahasa UI Indonesia (bawaan aplikasi); mesin uji dapat berbahasa lain
         SignIn(Permissions.Notifikasi.Pengaturan.View, Permissions.Notifikasi.Pengaturan.Edit);
         var cut = Render<NotificationSettingsPage>();
-        cut.WaitForAssertion(() => Assert.Equal(16, cut.FindAll("tbody input[type=checkbox]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(19, cut.FindAll("tbody input[type=checkbox]").Count));
         Assert.Empty(cut.FindAll(".gms-dirty")); // belum ada perubahan
         Assert.True(cut.FindAll(".gms-formactions button").Last().HasAttribute("disabled")); // Simpan nonaktif
 
@@ -275,7 +275,7 @@ public sealed class NotificationTests : WebTestBase
         SignIn(Permissions.Notifikasi.Pengaturan.View);
         var cut = Render<NotificationSettingsPage>();
 
-        cut.WaitForAssertion(() => Assert.Equal(16, cut.FindAll("tbody input[type=checkbox]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(19, cut.FindAll("tbody input[type=checkbox]").Count));
         Assert.All(cut.FindAll("tbody input[type=checkbox]"), c => Assert.True(c.HasAttribute("disabled")));
         Assert.Empty(cut.FindAll(".gms-formactions button"));
         Assert.Contains("hanya dapat melihat", cut.Find(".gms-formactions").TextContent);

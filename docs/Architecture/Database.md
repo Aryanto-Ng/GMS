@@ -471,3 +471,24 @@ Migrasi `AddNotifications` (aditif, 5 tabel). Konvensi dan alasan: ADR-016. DTO/
 | NE-10 | Akhiri sesi paksa | `NE-10:{sessionId}` |
 | NE-11 | Penulisan ledger stok bila `tersedia` turun dari > 0 ke 0 (dihitung pada kondisi akhir transaksi, sekali per kombinasi) | `NE-11:{fg}:{color}:{size}:{ledgerEntryId}` |
 | NE-12 | Void serah terima / batalkan PO yang melepas alokasi | `NE-12:{poId}:{pemicuId}` |
+
+---
+
+## 15. Costing FG
+
+Konvensi dan alasan: ADR-017. Entitas: `Gms.Domain/Costings`.
+
+| Tabel | Kolom penting | Constraint dan indeks |
+|---|---|---|
+| `costings` [RV] | `id`, `fg_id` FK, `version`, `code` citext (`CST-{KodeFG}-v{n}`), `status`, `origin` (`Manual`/`Mass`/`Migration`), `effective_date`?, `notes`?, `submitted_by/at`?, `decided_by/at`?, `decision_reason`?, `global_change_id`? | Unik `code`; unik `(fg_id, version)`; **unik parsial** `(fg_id)` untuk Draft/PendingApproval/Rejected; **unik parsial** `(fg_id, effective_date)` untuk Approved; CHECK: PendingApproval/Approved wajib `effective_date` |
+| `costing_lines` (CASCADE) | PK `(costing_id, process_id)`; `seq`, `rate_per_second` numeric(18,5)?, `adjustment_percent` numeric(9,2) | rate > 0, adj >= 0 |
+| `costing_cells` (CASCADE) | PK `(costing_id, process_id, size_id)`; `standard_seconds` numeric(12,2)?, `tariff` numeric(18,5)? | > 0 bila terisi |
+| `costing_global_changes` [RV] | `code` (`CM-YYYYMM-NNNN`), `status`, `percent`, `effective_date`, `reason`, `customer_id`?, `fg_kind`?, `process_ids` uuid[], `excluded_fg_ids` uuid[], `applied_by/at`, `cancelled_by/at` | `percent > -100 AND percent <> 0` |
+| `costing_global_change_items` (CASCADE) | PK `(global_change_id, fg_id)`; `source_costing_id`?, `result_costing_id`?, `skip_reason`? | Ditulis hanya saat Apply |
+| `processes.default_rate_per_second` | numeric(18,5)? | > 0 dan hanya bila `type = 'Internal'` |
+
+Penomoran memakai `number_sequences` (key `CM-yyyyMM`). Nomor versi costing = `max(version) + 1` di bawah kunci baris FG.
+
+**Migrasi.** `AddCosting` (aditif, sudah dibuat) lalu `CostingCutover` (Backend; isi: `verification/costing-cutover.sql`). `Down` untuk cutover: kembalikan nama `fg_tariffs_legacy` dan buat ulang FK-nya; baris permission diisi ulang seeder versi lama. **Verifikasi 2026-12-28, PostgreSQL 17:** seluruh migrasi naik, `AddCosting` turun dan naik ulang, dan `costing-cutover-test.sql` lulus.
+
+Bagian 3 (`fg_tariffs`) dan baris "Tarif" pada bagian 11 usang setelah cutover.

@@ -83,6 +83,7 @@ public static class Permissions
             public const string Create = "MasterData.Customer.Create";
             public const string Edit = "MasterData.Customer.Edit";
             public const string Deactivate = "MasterData.Customer.Deactivate";
+            public const string Export = "MasterData.Customer.Export";
         }
 
         public static class Process
@@ -91,6 +92,7 @@ public static class Permissions
             public const string Create = "MasterData.Process.Create";
             public const string Edit = "MasterData.Process.Edit";
             public const string Deactivate = "MasterData.Process.Deactivate";
+            public const string Export = "MasterData.Process.Export";
         }
 
         public static class Vendor
@@ -108,6 +110,7 @@ public static class Permissions
             public const string Edit = "MasterData.FG.Edit";
             public const string Deactivate = "MasterData.FG.Deactivate";
             public const string Import = "MasterData.FG.Import";
+            public const string Export = "MasterData.FG.Export";
         }
 
         public static class Routing
@@ -129,6 +132,27 @@ public static class Permissions
             public const string Edit = "MasterData.Pekerja.Edit";
             public const string Deactivate = "MasterData.Pekerja.Deactivate";
             public const string Import = "MasterData.Pekerja.Import";
+        }
+    }
+
+    public static class Costing
+    {
+        public const string View = "Costing.View";
+        public const string Create = "Costing.Create";
+        public const string Edit = "Costing.Edit";
+        public const string Submit = "Costing.Submit";
+        public const string Approve = "Costing.Approve";
+        public const string Reject = "Costing.Reject";
+        public const string Discard = "Costing.Discard";
+        public const string Export = "Costing.Export";
+
+        public static class GlobalChange
+        {
+            public const string View = "Costing.GlobalChange.View";
+            public const string Create = "Costing.GlobalChange.Create";
+            public const string Apply = "Costing.GlobalChange.Apply";
+            public const string Cancel = "Costing.GlobalChange.Cancel";
+            public const string Export = "Costing.GlobalChange.Export";
         }
     }
 

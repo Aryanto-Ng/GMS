@@ -55,6 +55,9 @@ public sealed class Process : MasterEntity, ICodedEntity
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public ProcessType Type { get; set; }
+
+    /// <summary>Rate per detik bawaan untuk draft costing (hanya Internal).</summary>
+    public decimal? DefaultRatePerSecond { get; set; }
 }
 
 public sealed class Vendor : MasterEntity, ICodedEntity

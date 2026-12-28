@@ -130,9 +130,20 @@ public sealed record ProcessDto(
     ProcessType Type,
     bool IsActive,
     bool IsUsedInRouting,
-    uint RowVersion);
+    uint RowVersion)
+{
+    /// <summary>Rate costing bawaan (hanya Internal). Null bila belum diisi atau pemanggil tanpa <c>Costing.View</c>.</summary>
+    public decimal? DefaultRatePerSecond { get; init; }
+}
 
-public sealed record SaveProcessRequest(string Code, string Name, ProcessType Type, uint RowVersion = 0);
+public sealed record SaveProcessRequest(string Code, string Name, ProcessType Type, uint RowVersion = 0)
+{
+    /// <summary>
+    /// Dengan <c>Costing.Edit</c>: nilai ini diterapkan (null = kosongkan). Tanpa izin itu: null diabaikan,
+    /// nilai yang berbeda dari tersimpan ditolak 403.
+    /// </summary>
+    public decimal? DefaultRatePerSecond { get; init; }
+}
 
 public interface IProcessApi : IMasterCrudApi<ProcessDto, ProcessDto, SaveProcessRequest>;
 
@@ -211,7 +222,16 @@ public sealed record FgTariffGridDto(
     IReadOnlyList<RoutingStepDto> VendorSteps,
     IReadOnlyList<SizeRef> Sizes,
     IReadOnlyList<TariffCell> Cells,
-    uint RowVersion);
+    uint RowVersion)
+{
+    /// <summary>Versi costing yang berlaku hari ini (sumber <see cref="Cells"/>); null bila belum ada.</summary>
+    public string? EffectiveCostingCode { get; init; }
+    public DateOnly? EffectiveDate { get; init; }
+
+    /// <summary>Versi Terjadwal terdekat, bila ada.</summary>
+    public string? ScheduledCostingCode { get; init; }
+    public DateOnly? ScheduledDate { get; init; }
+}
 
 public sealed record SaveTariffsRequest(IReadOnlyList<TariffCell> Cells, uint RowVersion);
 
@@ -223,7 +243,14 @@ public sealed record CopyFgPreviewDto(
     IReadOnlyList<RoutingStepDto> Steps,
     IReadOnlyList<TariffCell> Cells,
     IReadOnlyList<string> SkippedSizeCodes,
-    bool WillOverwriteExisting);
+    bool WillOverwriteExisting)
+{
+    /// <summary>Versi sumber yang akan disalin menjadi Costing Draft; null bila hanya routing yang disalin.</summary>
+    public string? SourceCostingCode { get; init; }
+
+    /// <summary>Alasan costing tidak disalin (tanpa waktu standar, versi terbuka sudah ada, tanpa izin).</summary>
+    public string? CostingSkippedReason { get; init; }
+}
 
 public interface IFgApi : IMasterCrudApi<FgListItem, FgDto, SaveFgRequest>
 {
@@ -255,4 +282,19 @@ public interface IImportApi
 
     /// <summary><paramref name="dryRun"/> = true hanya memvalidasi. Semua-atau-tidak-sama-sekali.</summary>
     Task<ImportResultDto> ImportAsync(ImportEntity entity, Stream csv, string fileName, bool dryRun, CancellationToken ct = default);
+}
+
+// ===== Ekspor Excel master (ENH-MD-01) =====
+
+public enum MasterExportEntity
+{
+    Fgs,
+    Customers,
+    Processes,
+}
+
+public interface IMasterExportApi
+{
+    /// <summary>Mengikuti filter daftar; paging diabaikan.</summary>
+    Task<FileContent> ExportAsync(MasterExportEntity entity, MasterListQuery query, CancellationToken ct = default);
 }

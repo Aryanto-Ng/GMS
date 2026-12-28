@@ -1,5 +1,6 @@
 using Gms.Domain.Access;
 using Gms.Domain.Common;
+using Gms.Domain.Costings;
 using Gms.Domain.Deliveries;
 using Gms.Domain.Inventory;
 using Gms.Domain.Master;
@@ -44,6 +45,13 @@ public sealed class GmsDbContext(DbContextOptions<GmsDbContext> options)
     public DbSet<FgSize> FgSizes => Set<FgSize>();
     public DbSet<FgRoutingStep> FgRoutingSteps => Set<FgRoutingStep>();
     public DbSet<FgTariff> FgTariffs => Set<FgTariff>();
+
+    // Costing
+    public DbSet<Costing> Costings => Set<Costing>();
+    public DbSet<CostingLine> CostingLines => Set<CostingLine>();
+    public DbSet<CostingCell> CostingCells => Set<CostingCell>();
+    public DbSet<CostingGlobalChange> CostingGlobalChanges => Set<CostingGlobalChange>();
+    public DbSet<CostingGlobalChangeItem> CostingGlobalChangeItems => Set<CostingGlobalChangeItem>();
 
     // Sales
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();

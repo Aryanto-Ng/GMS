@@ -113,7 +113,16 @@ public sealed record WoReleasePreviewDto(
     IReadOnlyList<ReadinessItem> Checks,
     bool CanRelease,
     int RoutingStepCount,
-    int TariffCellCount);
+    int TariffCellCount)
+{
+    /// <summary>Versi costing yang berlaku hari ini dan akan di-snapshot (ENH-WO-01).</summary>
+    public string? CostingCode { get; init; }
+    public DateOnly? CostingEffectiveDate { get; init; }
+
+    /// <summary>Peringatan (tidak memblokir): ada versi Terjadwal.</summary>
+    public string? ScheduledCostingCode { get; init; }
+    public DateOnly? ScheduledDate { get; init; }
+}
 
 public sealed record WoClosePreviewDto(
     int RemainingInProductionQty,

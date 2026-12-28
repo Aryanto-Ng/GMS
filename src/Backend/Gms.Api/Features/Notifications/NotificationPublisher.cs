@@ -34,7 +34,7 @@ public sealed class NotificationPublisher(GmsDbContext db, TimeProvider time, IL
                 return;
             }
 
-            recipients = await NotificationRecipients.ResolveAsync(db, def, evt.ActorUserId, ct);
+            recipients = await NotificationRecipients.ResolveAsync(db, def, evt.ActorUserId, ct, evt.RecipientUserId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not NpgsqlOrDbException)
         {

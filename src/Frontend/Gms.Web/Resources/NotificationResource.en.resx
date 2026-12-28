@@ -88,4 +88,14 @@
   <data name="Category.Gudang" xml:space="preserve"><value>Warehouse</value></data>
   <data name="Category.Penggajian" xml:space="preserve"><value>Payroll</value></data>
   <data name="Category.Keamanan" xml:space="preserve"><value>Security</value></data>
+  <data name="Category.Costing" xml:space="preserve"><value>Costing</value></data>
+  <data name="NE-13.Title" xml:space="preserve"><value>{code} awaiting approval</value></data>
+  <data name="NE-13.Body" xml:space="preserve"><value>Submitted by {submitter}, effective {effectiveDate}.</value></data>
+  <data name="NE-13.Badge" xml:space="preserve"><value>Pending Approval</value></data>
+  <data name="NE-14.Title" xml:space="preserve"><value>{code} approved</value></data>
+  <data name="NE-14.Body" xml:space="preserve"><value>Effective {effectiveDate}.</value></data>
+  <data name="NE-14.Badge" xml:space="preserve"><value>Approved</value></data>
+  <data name="NE-15.Title" xml:space="preserve"><value>{code} rejected</value></data>
+  <data name="NE-15.Body" xml:space="preserve"><value>Open to see the reason.</value></data>
+  <data name="NE-15.Badge" xml:space="preserve"><value>Rejected</value></data>
 </root>

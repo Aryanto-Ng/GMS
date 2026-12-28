@@ -140,7 +140,7 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 - **Referensi FSD:** `docs/FSD/Costing.md` v1.0 dan bab Enhancements di lima FSD tersebut.
 - [x] **1. System Analyst:** FSD disetujui user (2026-12-28).
 - [x] **2. UI/UX Designer:** `docs/Design/Costing-UI.md` + revisi fondasi dan lima dokumen modul (2026-12-28).
-- [ ] **3. Architect**
+- [x] **3. Architect:** kontrak `Gms.Shared/Costings`, skema + migrasi `AddCosting`, ADR-017, ApiConventions 4.13 (2026-12-28).
 - [ ] **4. Backend Developer**
 - [ ] **5. Frontend Developer**
 - [ ] **7. QA Engineer**
@@ -150,3 +150,7 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 > - [SA → UI/UX] FSD Costing v1.0 disetujui. Rancang: daftar dan riwayat costing, grid Proses × Size, halaman approval (perbandingan), Perubahan Biaya Massal, widget W-14 s.d. W-16, notifikasi NE-13 s.d. NE-15, grid tarif hanya-baca di detail FG, pratinjau rilis WO.
 > - [UI/UX → Architect] Spesifikasi Costing selesai (tanpa komponen atau token baru; mock-up HTML belum dibuat). Kebutuhan server: `Costing-UI.md` bagian 11 (perbandingan per sel, ketidakcocokan routing/size, pratinjau massal, daftar aksi yang diizinkan).
 > - [UI/UX → User] Mock-up Costing ditambahkan: `docs/Design/mockup/index.html#cost-list` (skrip `costing.js`). Widget Beranda W-14 s.d. W-16 belum ada di mock-up. Menunggu tinjauan user sebelum Architect.
+
+> - [Architect → Backend/Frontend] 2026-12-28: **Costing tahap 3 SELESAI; Backend dan Frontend dapat PARALEL.** Baca ADR-017, Database.md 15, ApiConventions 4.13. Frontend: `HttpXxxApi` + `MockXxxApi` untuk `ICostingApi`, `ICostingGlobalChangeApi`, `ICostingDashboardApi`, `IMasterExportApi`; rute `/costing/{kode}` wajib di-escape (kode FG bebas karakter; pakai rute catch-all).
+> - [Architect → Backend] Tugas: (1) satu kelas query tarif berlaku, dipakai `FgReadiness`, grid tarif, pratinjau rilis, dan snapshot WO (tentukan versi sekali per transaksi); (2) slice `Features/Costings` + massal + widget + ekspor; (3) **migrasi `CostingCutover`** dari `verification/costing-cutover.sql` DALAM PERUBAHAN YANG SAMA dengan peralihan pembacaan; hapus `FgTariff`, `SaveTariffs`, `Permissions.MasterData.Tarif.Edit`; (4) `MasterSeeder` membuat costing Approved (bukan `fg_tariffs`); tes yang menyiapkan tarif lewat `SaveTariffs` perlu helper baru; (5) penerbit NE-13/14/15 (`RecipientUserId` = submitter); (6) kode FG terkunci bila sudah punya costing; (7) tes konkurensi: dua approve, approve vs ubah routing, dua draft bersamaan, rilis WO vs approve.
+> - [Architect → QA/DevOps] 2 tes bUnit gagal SEBELUM perubahan Costing (terbukti pada commit 5adf1fd): `MockDashboardTests.Widget_PO_selaras_dengan_filter_daftar_PO` dan `MockPoTests.Filter_cepat_...`; tampaknya bergantung tanggal hari ini. CI akan merah sampai diperbaiki. Build juga memunculkan peringatan kerentanan NU1902/NU1903 (Identity 10.0.14, `Microsoft.Extensions.Validation` 10.0.13): perlu keputusan naik versi.

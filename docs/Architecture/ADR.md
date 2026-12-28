@@ -219,3 +219,21 @@ Cache permission, outbox/event bus, multi-gudang, multi-tenant, idempotency-key 
 11. **Konkurensi pengaturan.** `notification_options` dan `notification_type_settings` memakai `xmin` (`rowVersion` pada DTO). Satu `rowVersion` pada DTO = versi baris `notification_options`; perubahan jenis menaikkan versi itu juga (handler menyentuh baris opsi dalam transaksi yang sama).
 
 **Konsekuensi.** Modul sumber bergantung pada abstraksi domain `INotificationPublisher` (bukan pada tabel). Titik panggil Backend: lihat Database.md bagian 14.4. Jumlah baris `notifications` dibatasi retensi (≈ pengguna × peristiwa × 90 hari; kecil untuk skala GMS).
+
+---
+
+## ADR-017 Costing FG: Tarif Berlaku Dihitung Saat Dibaca
+
+**Konteks.** FSD Costing v1.0: tarif FG berasal dari dokumen berversi yang disetujui, dengan Tanggal Mulai Berlaku yang boleh di masa depan. Hosting UAT dapat tertidur.
+
+**Keputusan.**
+1. **Sumber tunggal tarif = `costing_cells`.** Tidak ada salinan "tarif aktif". Versi efektif FG pada tanggal D = versi `Approved` dengan `effective_date` terbesar yang <= D (zona `App:TimeZone`). Alasan: salinan membutuhkan pekerja tengah malam yang bisa terlewat. `fg_tariffs` dipensiunkan.
+2. **Tarif FG = sel versi efektif DIIRIS routing internal dan Size Berlaku saat ini.** Kesiapan FG, grid tarif, pratinjau rilis, dan snapshot WO memakai aturan yang sama (satu kelas query). E1/E10 terpenuhi tanpa kode khusus.
+3. **Satu penentuan versi per transaksi.** Rilis WO menentukan `costing_id` sekali lalu memakainya untuk pemeriksaan kesiapan dan snapshot. Read Committed tidak menjamin dua pernyataan melihat versi yang sama.
+4. **Riwayat mandiri.** `costing_lines`/`costing_cells` tidak ber-FK ke `fg_routing_steps`/`fg_sizes`. Akibat yang disengaja: bila langkah atau size dihapus lalu ditambahkan lagi, tarif versi efektif untuk langkah/size itu berlaku kembali (nilai itu memang sudah disetujui).
+5. **Status tampilan (Terjadwal/Active/Superseded) tidak disimpan.**
+6. **Konkurensi.** Buat, submit, approve, batal jadwal, dan apply massal mengunci baris `fgs` (`FOR UPDATE`, urut id bila banyak) lalu baris `costings`. Perubahan routing/size menaikkan versi baris `fgs` sehingga otomatis berurutan dengan approve (AC-CS-09). Alur ini tidak mengunci WO, PO, atau stok, jadi tidak bersilangan dengan urutan kunci ADR-004. Sabuk pengaman DB: unik parsial satu versi terbuka per FG dan unik `(fg_id, effective_date)` untuk Approved. `xmin` menjaga AC-CS-13.
+7. **Rumus satu tempat.** `Gms.Shared.Costings.CostingMath` dipakai klien (pratinjau) dan server (nilai resmi). Klien tidak pernah mengirim tarif.
+8. **Aksi ditentukan server** (`AllowedActions`). Pengecualian approver = submitter memakai `ICurrentUser.IsAdministrator` (AC-AM-E02), bukan permission.
+9. **Migrasi dua tahap.** `AddCosting` hanya menambah. `CostingCutover` (memindahkan tarif lama, menyimpan `fg_tariffs_legacy`, menghapus `MasterData.Tarif.Edit`) dirilis bersama kode pembaca baru. Skrip teruji: `verification/costing-cutover.sql`.
+10. **Notifikasi satu penerima** (NE-14/15): `NotificationTypeDefinition.SingleRecipient` + `NotificationEvent.RecipientUserId`.

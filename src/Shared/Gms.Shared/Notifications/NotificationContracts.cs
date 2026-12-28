@@ -18,6 +18,7 @@ public enum NotificationCategory
     Gudang,
     Penggajian,
     Keamanan,
+    Costing,
 }
 
 /// <summary>
@@ -38,6 +39,9 @@ public enum NotificationTargetKind
 
     /// <summary>Daftar pengguna terfilter terkunci; <c>TargetId</c> = id pengguna.</summary>
     UserList,
+
+    /// <summary><c>TargetId</c> = kode costing (rute <c>/costing/{kode}</c>).</summary>
+    Costing,
 }
 
 public sealed record NotificationTarget(NotificationTargetKind Kind, string Id);
@@ -54,10 +58,17 @@ public sealed record NotificationTypeDefinition(
     IReadOnlyList<string> RequiredPermissions,
     NotificationTargetKind TargetKind,
     IReadOnlyList<string> ParamKeys,
-    bool DefaultEnabled = true);
+    bool DefaultEnabled = true)
+{
+    /// <summary>
+    /// <c>true</c> = hanya satu pengguna yang disebut penerbit (submitter), bukan semua pemegang izin (AC-NT-E01).
+    /// Syarat aktif, berizin, dan bukan pelaku tetap berlaku.
+    /// </summary>
+    public bool SingleRecipient { get; init; }
+}
 
 /// <summary>
-/// Katalog tetap 16 jenis notifikasi (FSD Notifikasi bagian 2). Sumber kebenaran untuk server (penentuan penerima),
+/// Katalog tetap 19 jenis notifikasi (FSD Notifikasi bagian 2 dan ENH-NT-01). Sumber kebenaran untuk server (penentuan penerima),
 /// layar Pengaturan (nama dan izin penerima), dan tes konsistensi.
 /// Aturan penerima: pengguna aktif yang memiliki SEMUA izin pada <see cref="NotificationTypeDefinition.RequiredPermissions"/>,
 /// kecuali pelaku (jenis Event).
@@ -81,6 +92,9 @@ public static class NotificationCatalog
         new("NE-10", E, NotificationCategory.Keamanan, "Sesi diakhiri paksa", [Permissions.AccessManagement.AuditLog.View], NotificationTargetKind.UserList, ["username", "at"]),
         new("NE-11", E, NotificationCategory.Gudang, "Stok tersedia habis", [Permissions.StokFG.View], NotificationTargetKind.StockLedger, ["fg", "color", "size"]),
         new("NE-12", E, NotificationCategory.Penjualan, "Alokasi dilepas otomatis", [Permissions.CustomerPO.View], NotificationTargetKind.PurchaseOrder, ["po", "qty", "reason"]),
+        new("NE-13", E, NotificationCategory.Costing, "Costing diajukan", [Permissions.Costing.Approve], NotificationTargetKind.Costing, ["code", "fg", "submitter", "effectiveDate"]),
+        new("NE-14", E, NotificationCategory.Costing, "Costing disetujui", [Permissions.Costing.View], NotificationTargetKind.Costing, ["code", "fg", "effectiveDate"]) { SingleRecipient = true },
+        new("NE-15", E, NotificationCategory.Costing, "Costing ditolak", [Permissions.Costing.View], NotificationTargetKind.Costing, ["code", "fg"]) { SingleRecipient = true },
         new("NC-01", C, NotificationCategory.Penjualan, "PO terlambat", [Permissions.CustomerPO.View], NotificationTargetKind.PurchaseOrder, ["code", "lines"]),
         new("NC-02", C, NotificationCategory.Penjualan, "PO jatuh tempo", [Permissions.CustomerPO.View], NotificationTargetKind.PurchaseOrder, ["code", "dueDate", "qty"]),
         new("NC-03", C, NotificationCategory.Produksi, "WO terlambat", [Permissions.WorkOrder.View], NotificationTargetKind.WorkOrder, ["code", "targetDate"]),

@@ -17,7 +17,7 @@ public sealed record NotificationView(string Title, string Body, string? BadgeLa
 /// </summary>
 public sealed partial class NotificationText(IStringLocalizer<NotificationResource> loc)
 {
-    private static readonly string[] DateKeys = ["workDate", "dueDate", "targetDate", "endDate"];
+    private static readonly string[] DateKeys = ["workDate", "dueDate", "targetDate", "endDate", "effectiveDate"];
     private static readonly string[] NumberKeys = ["qty", "allocatedQty", "freeQty", "releasedQty", "lines", "attempts"];
 
     private static bool English => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en";
@@ -48,11 +48,11 @@ public sealed partial class NotificationText(IStringLocalizer<NotificationResour
     public static string? ToneFor(string typeCode) => typeCode switch
     {
         "NE-01" => "t-proc",
-        "NE-02" or "NE-04" => "t-ok",
+        "NE-02" or "NE-04" or "NE-14" => "t-ok",
         "NE-05" or "NE-06" or "NE-07" or "NE-08" or "NE-12" => "t-obs",
         "NE-09" or "NC-01" or "NC-03" => "t-err",
-        "NE-11" or "NC-02" => "t-warn",
-        "NC-04" => "t-prog",
+        "NE-11" or "NE-15" or "NC-02" => "t-warn",
+        "NE-13" or "NC-04" => "t-prog",
         _ => null,
     };
 
@@ -128,6 +128,7 @@ public static class NotificationLinks
             NotificationTargetKind.OutputEntry => "/production/history",
             NotificationTargetKind.StockLedger => StockLedger(target.Id),
             NotificationTargetKind.UserList => "/admin/users",
+            NotificationTargetKind.Costing => $"/costing/{Uri.EscapeDataString(target.Id)}",
             _ => "/",
         };
     }

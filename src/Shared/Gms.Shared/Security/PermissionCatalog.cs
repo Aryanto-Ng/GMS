@@ -18,6 +18,7 @@ public static class PermissionCatalog
 {
     private const string ModAdmin = "Administrasi";
     private const string ModMaster = "Master Data";
+    private const string ModCosting = "Costing";
     private const string ModSales = "Penjualan";
     private const string ModProduction = "Produksi";
     private const string ModWarehouse = "Gudang FG";
@@ -50,6 +51,11 @@ public static class PermissionCatalog
         ["ClosePeriod"] = "Menutup periode",
         ["Export"] = "Mengekspor",
         ["PrintSlip"] = "Mencetak slip gaji",
+        ["Submit"] = "Mengajukan",
+        ["Approve"] = "Menyetujui",
+        ["Reject"] = "Menolak",
+        ["Discard"] = "Membuang",
+        ["Apply"] = "Menerapkan",
     };
 
     private static readonly string[] Crud = ["View", "Create", "Edit", "Deactivate"];
@@ -83,13 +89,17 @@ public static class PermissionCatalog
         Add(ModMaster, "MasterData.Material", "material", true, "View", "Create", "Edit", "Deactivate", "Import");
         Add(ModMaster, "MasterData.Size", "size", true, Crud);
         Add(ModMaster, "MasterData.Color", "color", true, Crud);
-        Add(ModMaster, "MasterData.Customer", "customer", true, Crud);
-        Add(ModMaster, "MasterData.Process", "proses", true, Crud);
+        Add(ModMaster, "MasterData.Customer", "customer", true, "View", "Create", "Edit", "Deactivate", "Export");
+        Add(ModMaster, "MasterData.Process", "proses", true, "View", "Create", "Edit", "Deactivate", "Export");
         Add(ModMaster, "MasterData.Vendor", "vendor", true, Crud);
-        Add(ModMaster, "MasterData.FG", "FG", true, "View", "Create", "Edit", "Deactivate", "Import");
+        Add(ModMaster, "MasterData.FG", "FG", true, "View", "Create", "Edit", "Deactivate", "Import", "Export");
         Add(ModMaster, "MasterData.Routing", "routing FG", true, "View", "Edit");
         Add(ModMaster, "MasterData.Tarif", "tarif", true, "View", "Edit");
         Add(ModMaster, "MasterData.Pekerja", "pekerja", true, "View", "Create", "Edit", "Deactivate", "Import");
+
+        // Costing
+        Add(ModCosting, "Costing", "costing FG", true, "View", "Create", "Edit", "Submit", "Approve", "Reject", "Discard", "Export");
+        Add(ModCosting, "Costing.GlobalChange", "perubahan biaya massal", true, "View", "Create", "Apply", "Cancel", "Export");
 
         // Penjualan
         Add(ModSales, "CustomerPO", "Customer PO", true, "View", "Create", "Edit", "Confirm", "Cancel");

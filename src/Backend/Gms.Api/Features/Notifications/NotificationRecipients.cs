@@ -10,9 +10,14 @@ namespace Gms.Api.Features.Notifications;
 /// </summary>
 internal static class NotificationRecipients
 {
-    public static async Task<List<Guid>> ResolveAsync(GmsDbContext db, NotificationTypeDefinition def, Guid? actorUserId, CancellationToken ct)
+    public static async Task<List<Guid>> ResolveAsync(GmsDbContext db, NotificationTypeDefinition def, Guid? actorUserId, CancellationToken ct, Guid? singleRecipientId = null)
     {
         var query = db.Users.AsNoTracking().Where(u => u.IsActive);
+        if (def.SingleRecipient)
+        {
+            // Tanpa id penerima hasilnya kosong, bukan siaran ke semua pemegang izin.
+            query = query.Where(u => u.Id == singleRecipientId);
+        }
         if (actorUserId is { } actor)
         {
             query = query.Where(u => u.Id != actor);

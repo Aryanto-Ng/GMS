@@ -15,6 +15,9 @@ public static class DashboardWidgetIds
     public const string StockSummary = "stock-summary";
     public const string PayrollPeriod = "payroll-period";
     public const string Security = "security";
+    public const string CostingPending = "costing-pending";
+    public const string CostingSummary = "costing-summary";
+    public const string CostingMine = "costing-mine";
 }
 
 public sealed record PoLateItem(Guid PoId, string Code, string CustomerName, int DaysLate, int ShortageQty);

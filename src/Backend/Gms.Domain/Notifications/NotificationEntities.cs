@@ -101,7 +101,11 @@ public sealed record NotificationEvent(
     string SourceKey,
     IReadOnlyDictionary<string, string> Params,
     NotificationTarget Target,
-    Guid? ActorUserId);
+    Guid? ActorUserId)
+{
+    /// <summary>Wajib untuk jenis <c>SingleRecipient</c> (NE-14/15: submitter); diabaikan untuk jenis lain.</summary>
+    public Guid? RecipientUserId { get; init; }
+}
 
 /// <summary>
 /// Abstraksi tunggal untuk modul sumber. Implementasi (Gms.Api) menentukan penerima dari <see cref="NotificationCatalog"/>

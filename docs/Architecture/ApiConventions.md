@@ -343,6 +343,43 @@ Klien bertipe: `INotificationsApi`, `INotificationSettingsApi` (`Gms.Shared.Noti
 - Tidak ada endpoint "tandai belum dibaca" pada fase 1 (UI hanya "Tandai terbaca").
 - **Catatan implementasi (backend, 2026-11-14):** NE-12 hanya dikirim untuk void/koreksi serah terima (bukan pembatalan PO; NE-08 sudah memuat `releasedQty`). Daftar memakai query string manual (`page`, `pageSize`, `q`, `sort`, `category`, `unread`). Pencarian `q` mencocokkan teks parameter (kode dokumen, nama).
 
+### 4.13 Costing FG (`/api/v1/costings`, ADR-017)
+
+DTO dan antarmuka: `Gms.Shared/Costings`. Semua aksi ubah membawa `rowVersion`.
+
+| Metode | Rute | Izin |
+|---|---|---|
+| GET | `/costings` (`q`, `status`, `customerId`), `/costings/counts`, `/costings/without-tariff` | `Costing.View` |
+| GET | `/costings/fg-options?q=` | `Costing.Create` |
+| GET | `/costings/history?fgId=`, `/costings/{id}`, `/costings/by-code?code=` | `Costing.View` |
+| POST / PUT | `/costings`, `/costings/{id}` | `Costing.Create` / `Costing.Edit` |
+| POST | `/costings/{id}/submit`, `/recall` | `Costing.Submit` (recall: hanya submitter) |
+| POST | `/costings/{id}/approve`, `/cancel-schedule` | `Costing.Approve` |
+| POST | `/costings/{id}/reject` / `/revise` / `/discard` | `Costing.Reject` / `.Edit` / `.Discard` |
+| GET | `/costings/export` | `Costing.Export` |
+| GET | `/costing-global-changes`, `/counts`, `/{id}`, `/by-code?code=` | `Costing.GlobalChange.View` |
+| GET | `/costing-global-changes/filter-options` | `Costing.GlobalChange.View` |
+| POST / PUT | `/costing-global-changes`, `/{id}` | `Costing.GlobalChange.Create` |
+| GET | `/costing-global-changes/{id}/preview` (`skipped`, `q`, paging) | `Costing.GlobalChange.Create` |
+| POST | `/costing-global-changes/{id}/apply` / `/cancel` | `.Apply` / `.Cancel` |
+| GET | `/costing-global-changes/export` | `Costing.GlobalChange.Export` |
+| GET | `/dashboard/costing-pending` / `costing-summary` / `costing-mine` | `Costing.Approve` / `.View` / `.Submit` |
+| GET | `/master/{fgs\|customers\|processes}/export` | `MasterData.{E}.Export` |
+
+Aturan server:
+- `submit`: semua sel lengkap (`costing.incomplete`, satu `violation` per sel), `effectiveDate` >= hari ini dan > versi Approved terbaru (`costing.effective-date-invalid`), FG aktif. Set baris/sel disimpan sesuai routing dan size saat itu.
+- `approve`/`reject`: submitter sendiri ditolak 403 `costing.self-approval` kecuali Administrator. `approve` menolak bila susunan tidak cocok (`costing.structure-mismatch`); bila `effectiveDate` sudah lewat, digeser ke hari ini. Status, audit, dan notifikasi satu transaksi.
+- `GET /{id}` tidak menulis; Draft/Rejected disajikan tersinkron dengan routing/size dan `structureIssues`.
+- `cancel-schedule` hanya bila `effectiveDate` > hari ini; alasan wajib.
+- `preview` massal menghitung ulang setiap kali; `apply` menolak `previewHash` usang (`costing.preview-stale`). Rate hasil <= 0 setelah pembulatan = dilewati (E6).
+- Status salah atau `rowVersion` usang: 409 `state-conflict` (`costing.status-invalid`) / `concurrency-conflict`.
+
+Perubahan kontrak lama (berlaku saat Backend melakukan cutover):
+- `PUT /master/fgs/{id}/tariffs` dan `IFgApi.SaveTariffsAsync` **dihapus**; GET tetap, dengan kode/tanggal versi berlaku dan terjadwal.
+- `MasterData.Tarif.Edit` dihapus; `copy-from` cukup `MasterData.Routing.Edit`, costing draft hanya dibuat bila pemanggil punya `Costing.Create`.
+- Field tambahan: `ProcessDto`/`SaveProcessRequest.DefaultRatePerSecond`, `WoReleasePreviewDto` (versi costing dan peringatan terjadwal), `CopyFgPreviewDto` (sumber costing).
+- FG yang sudah punya costing: kodenya terkunci.
+
 ---
 
 ## 5. Aturan Respons yang Penting bagi UI
@@ -369,13 +406,15 @@ Kunci = `Resource.Action`. Kolom **Assignable**: `Tidak` = hanya Administrator (
 | MasterData.Material | View, Create, Edit, Deactivate, Import | Ya |
 | MasterData.Size | View, Create, Edit, Deactivate | Ya |
 | MasterData.Color | View, Create, Edit, Deactivate | Ya |
-| MasterData.Customer | View, Create, Edit, Deactivate | Ya |
-| MasterData.Process | View, Create, Edit, Deactivate | Ya |
+| MasterData.Customer | View, Create, Edit, Deactivate, Export | Ya |
+| MasterData.Process | View, Create, Edit, Deactivate, Export | Ya |
 | MasterData.Vendor | View, Create, Edit, Deactivate | Ya |
-| MasterData.FG | View, Create, Edit, Deactivate, Import | Ya |
+| MasterData.FG | View, Create, Edit, Deactivate, Import, Export | Ya |
 | MasterData.Routing | View, Edit | Ya |
-| MasterData.Tarif | View, Edit | Ya |
+| MasterData.Tarif | View, Edit (`Edit` dihapus saat cutover Costing) | Ya |
 | MasterData.Pekerja | View, Create, Edit, Deactivate, Import | Ya |
+| Costing | View, Create, Edit, Submit, Approve, Reject, Discard, Export | Ya |
+| Costing.GlobalChange | View, Create, Apply, Cancel, Export | Ya |
 | CustomerPO | View, Create, Edit, Confirm, Cancel | Ya |
 | CustomerPO.Alokasi | View, Allocate, Release | Ya |
 | WorkOrder | View, Create, Edit, Release, Cancel, Complete, Close, Reopen | Ya |

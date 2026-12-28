@@ -24,8 +24,8 @@ public sealed class NotificationTests(ApiFixture fixture)
     [Fact]
     public void Katalog_memuat_16_jenis_unik_dengan_izin_yang_terdaftar_dan_parameter_tanpa_data_uang()
     {
-        Assert.Equal(16, NotificationCatalog.All.Count);
-        Assert.Equal(12, NotificationCatalog.All.Count(d => d.Kind == NotificationKind.Event));
+        Assert.Equal(19, NotificationCatalog.All.Count);
+        Assert.Equal(15, NotificationCatalog.All.Count(d => d.Kind == NotificationKind.Event));
         Assert.Equal(4, NotificationCatalog.All.Count(d => d.Kind == NotificationKind.Condition));
         Assert.Equal(NotificationCatalog.All.Count, NotificationCatalog.All.Select(d => d.TypeCode).Distinct().Count());
 
@@ -65,7 +65,7 @@ public sealed class NotificationTests(ApiFixture fixture)
         Assert.Equal(3, settings.DueSoonDays);
         Assert.Equal("06:00", settings.ScheduleTime);
         Assert.Equal(90, settings.RetentionDays);
-        Assert.Equal(16, settings.Types.Count);
+        Assert.Equal(19, settings.Types.Count);
         Assert.All(settings.Types, t => Assert.True(t.Enabled));
 
         using var scope = h.Services.CreateScope();
@@ -76,7 +76,7 @@ public sealed class NotificationTests(ApiFixture fixture)
         }
 
         await using var db = h.CreateDbContext();
-        Assert.Equal(16, await db.NotificationTypeSettings.CountAsync());
+        Assert.Equal(19, await db.NotificationTypeSettings.CountAsync());
         Assert.Equal(1, await db.NotificationOptionsRows.CountAsync());
     }
 

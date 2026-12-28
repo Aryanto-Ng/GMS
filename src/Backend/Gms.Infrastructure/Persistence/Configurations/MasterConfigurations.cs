@@ -91,7 +91,13 @@ internal sealed class ProcessConfiguration : IEntityTypeConfiguration<Process>
         builder.Property(x => x.Name).AsText(100);
         builder.Property(x => x.Type).AsEnum();
         builder.HasIndex(x => x.Code).IsUnique();
-        builder.ToTable(t => t.HasCheckConstraint("ck_processes_type", "type IN ('Internal','Vendor')"));
+        builder.Property(x => x.DefaultRatePerSecond).HasPrecision(18, 5);
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_processes_type", "type IN ('Internal','Vendor')");
+            t.HasCheckConstraint("ck_processes_default_rate",
+                "default_rate_per_second IS NULL OR (default_rate_per_second > 0 AND type = 'Internal')");
+        });
     }
 }
 
