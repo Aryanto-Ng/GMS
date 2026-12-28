@@ -5,7 +5,7 @@
 | FSD | `docs/FSD/Costing.md` v1.0 |
 | Fondasi | `docs/Design/_Foundation-UI.md`; acuan visual `docs/Design.md` v2.1 |
 | Render Mode | Semua **Interactive Server** |
-| Mock-up | Belum dibuat |
+| Mock-up | `docs/Design/mockup/index.html` (skrip `costing.js`); buka `index.html#cost-list`, `#cost-draft`, `#cost-appr`, `#cost-mass`, `#fg-tarif`, `#wo-release` |
 
 ---
 

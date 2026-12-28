@@ -149,3 +149,4 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 
 > - [SA → UI/UX] FSD Costing v1.0 disetujui. Rancang: daftar dan riwayat costing, grid Proses × Size, halaman approval (perbandingan), Perubahan Biaya Massal, widget W-14 s.d. W-16, notifikasi NE-13 s.d. NE-15, grid tarif hanya-baca di detail FG, pratinjau rilis WO.
 > - [UI/UX → Architect] Spesifikasi Costing selesai (tanpa komponen atau token baru; mock-up HTML belum dibuat). Kebutuhan server: `Costing-UI.md` bagian 11 (perbandingan per sel, ketidakcocokan routing/size, pratinjau massal, daftar aksi yang diizinkan).
+> - [UI/UX → User] Mock-up Costing ditambahkan: `docs/Design/mockup/index.html#cost-list` (skrip `costing.js`). Widget Beranda W-14 s.d. W-16 belum ada di mock-up. Menunggu tinjauan user sebelum Architect.

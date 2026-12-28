@@ -211,3 +211,12 @@ tr.cancelled td { color: var(--fg3); } tr.cancelled .mono { text-decoration: lin
 .ni .d, .ni .w { display: block; font-size: 12px; line-height: 16px; color: var(--fg3); }
 .udot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); margin-top: 6px; flex: none; }
 .nf { padding: 10px 14px; text-align: center; }
+
+/* costing */
+.dlg.wide { width: 720px; }
+.ch { flex-wrap: wrap; }
+.warn-t { color: var(--t-warn-fg); font-size: 12px; line-height: 16px; }
+.cmp td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmp td.chg { background: var(--brand-t); }
+.delta { display: block; font-size: 12px; line-height: 16px; font-weight: 600; }
+.mock-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 12px; border: 1px dashed var(--s1); border-radius: var(--r-card); color: var(--fg3); font-size: 12px; }
