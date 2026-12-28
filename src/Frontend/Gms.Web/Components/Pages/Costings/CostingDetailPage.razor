@@ -76,7 +76,7 @@ else
     }
     @if (d.DecisionReason is { } reason && d.Status is CostingStatus.Rejected or CostingStatus.Draft or CostingStatus.Cancelled)
     {
-        <MessageBar Kind="warning" Closable="false">@(d.Status == CostingStatus.Cancelled ? "Jadwal dibatalkan" : "Ditolak") oleh @(d.DecidedByName ?? "—"): @reason</MessageBar>
+        <MessageBar Kind="warning" Closable="false">@(d.Status == CostingStatus.Cancelled ? "Jadwal dibatalkan" : "Ditolak") oleh @((d.Status == CostingStatus.Cancelled ? d.CancelledByName : d.DecidedByName) ?? "—"): @reason</MessageBar>
     }
     @if (d.Origin == CostingOrigin.Migration)
     {

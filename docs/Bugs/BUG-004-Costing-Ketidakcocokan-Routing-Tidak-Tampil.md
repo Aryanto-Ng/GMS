@@ -26,3 +26,6 @@ Hitung `issues` juga untuk Pending Approval, tanpa menyesuaikan grid (sel tersim
 
 ## Tes
 `CostingAcceptanceTests.Detail_PendingApproval_memuat_ketidakcocokan_routing` (diberi `Skip`; hapus `Skip` setelah diperbaiki).
+
+## Perbaikan (Backend, 2026-12-29)
+Diperbaiki; `Skip` pada tes reproduksi dihapus. Menunggu verifikasi QA.

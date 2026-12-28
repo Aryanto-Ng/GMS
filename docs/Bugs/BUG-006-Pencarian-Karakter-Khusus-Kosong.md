@@ -26,3 +26,6 @@ Berikan karakter escape pada setiap pemakaian: `EF.Functions.ILike(kolom, pola, 
 ## Tes
 `SearchSpecialCharTests.Cari_kode_bergaris_bawah_menemukan_FG_dan_costingnya` (diberi `Skip`; hapus `Skip` setelah diperbaiki).
 E2E costing sementara memakai kode tanpa `_`.
+
+## Perbaikan (Backend, 2026-12-29)
+Diperbaiki; `Skip` pada tes reproduksi dihapus. Konstanta `Paging.LikeEscape` wajib dipakai pada setiap `ILike`. Menunggu verifikasi QA.

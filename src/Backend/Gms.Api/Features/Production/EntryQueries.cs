@@ -146,8 +146,8 @@ public sealed class EntryQueries(GmsDbContext db, ICurrentUser user, StepLedger 
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            rows = rows.Where(r => EF.Functions.ILike(r.WoCode, pattern) || EF.Functions.ILike(r.WorkerName ?? "", pattern)
-                                                                           || EF.Functions.ILike(r.VendorName ?? "", pattern));
+            rows = rows.Where(r => EF.Functions.ILike(r.WoCode, pattern, Paging.LikeEscape) || EF.Functions.ILike(r.WorkerName ?? "", pattern, Paging.LikeEscape)
+                                                                           || EF.Functions.ILike(r.VendorName ?? "", pattern, Paging.LikeEscape));
         }
 
         var ordered = rows.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id);

@@ -153,7 +153,7 @@ public sealed class MaterialHandoverQueries(GmsDbContext db, ICurrentUser user)
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            rows = rows.Where(r => EF.Functions.ILike(r.WoCode, pattern) || EF.Functions.ILike(r.DocNo ?? "", pattern));
+            rows = rows.Where(r => EF.Functions.ILike(r.WoCode, pattern, Paging.LikeEscape) || EF.Functions.ILike(r.DocNo ?? "", pattern, Paging.LikeEscape));
         }
 
         var ordered = rows.OrderByDescending(r => r.Date).ThenByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id);

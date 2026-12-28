@@ -137,7 +137,9 @@ public sealed record CostingHistoryItem(
     DateTimeOffset? SubmittedAt,
     string? DecidedByName,
     DateTimeOffset? DecidedAt,
-    string? DecisionReason);
+    string? DecisionReason,
+    string? CancelledByName = null,
+    DateTimeOffset? CancelledAt = null);
 
 // ---------------------------------------------------------------- Detail dan approval
 
@@ -201,7 +203,9 @@ public sealed record CostingDetailDto(
     bool IsOwnSubmission,
     bool EffectiveDatePassed,
     string? OpenVersionCode,
-    uint RowVersion);
+    uint RowVersion,
+    string? CancelledByName = null,
+    DateTimeOffset? CancelledAt = null);
 
 public sealed record CreateCostingRequest(Guid FgId);
 

@@ -11,7 +11,7 @@ public sealed class SearchSpecialCharTests(ApiFixture fixture)
 {
     private TestHost H => fixture.Main;
 
-    [Fact(Skip = "BUG-006")]
+    [Fact]
     public async Task Cari_kode_bergaris_bawah_menemukan_FG_dan_costingnya()
     {
         var code = MasterHelpers.Code("QA") + "_X";
@@ -25,6 +25,23 @@ public sealed class SearchSpecialCharTests(ApiFixture fixture)
             .Ok().As<PagedResult<FgWithoutTariffItem>>();
         Assert.Single(without.Items);
     }
+
+    [Theory]
+    [InlineData("_")]
+    [InlineData("%")]
+    [InlineData("\\")]
+    public async Task Karakter_khusus_dicari_secara_harfiah(string special)
+    {
+        var prefix = MasterHelpers.Code("QA");
+        // Diuji lewat nama: kode master tidak boleh memuat '%' atau '\'.
+        var target = await H.NewCustomerAsync(prefix + special + "X");
+        await H.NewCustomerAsync(prefix + "ZX"); // cocok bila karakter khusus diperlakukan sebagai wildcard
+
+        var found = (await H.Api.GetAsync($"/api/v1/master/customers?q={Uri.EscapeDataString(prefix + special)}", H.AdminToken))
+            .Ok().As<PagedResult<CustomerDto>>();
+
+        Assert.Equal(target.Id, Assert.Single(found.Items).Id);
+    }
 }
 
 /// <summary>QA BUG-007: kotak cari daftar costing berlabel "Cari FG atau kode costing".</summary>
@@ -33,7 +50,7 @@ public sealed class CostingCodeSearchTests(ApiFixture fixture)
 {
     private TestHost H => fixture.Main;
 
-    [Fact(Skip = "BUG-007")]
+    [Fact]
     public async Task Cari_kode_costing_menemukan_versinya()
     {
         var fg = await H.NewReadyFgAsync(fillTariffs: false);

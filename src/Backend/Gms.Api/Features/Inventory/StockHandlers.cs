@@ -60,7 +60,7 @@ public sealed class StockQueries(GmsDbContext db)
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            rows = rows.Where(r => EF.Functions.ILike(r.FgCode, pattern) || EF.Functions.ILike(r.FgName, pattern));
+            rows = rows.Where(r => EF.Functions.ILike(r.FgCode, pattern, Paging.LikeEscape) || EF.Functions.ILike(r.FgName, pattern, Paging.LikeEscape));
         }
 
         var onHand = await rows.SumAsync(r => (int?)r.OnHand, ct) ?? 0;

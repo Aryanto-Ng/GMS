@@ -334,8 +334,8 @@ public sealed class CostingWorkflowHandler(
             }
 
             costing.Status = CostingStatus.Cancelled;
-            costing.DecidedBy = user.Id;
-            costing.DecidedAt = time.GetUtcNow();
+            costing.CancelledBy = user.Id;
+            costing.CancelledAt = time.GetUtcNow();
             costing.DecisionReason = reason;
             audit.Add(AuditEvents.CostingScheduleCancelled, "Costing", id.ToString(),
                 new { status = "Approved", costing.EffectiveDate }, new { status = "Cancelled", reason });

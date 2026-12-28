@@ -45,7 +45,7 @@ public sealed class FgHandler(MasterContext ctx) : MasterCrudHandler<Fg, FgListI
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            set = set.Where(f => EF.Functions.ILike(f.Code, pattern) || EF.Functions.ILike(f.Name, pattern));
+            set = set.Where(f => EF.Functions.ILike(f.Code, pattern, Paging.LikeEscape) || EF.Functions.ILike(f.Name, pattern, Paging.LikeEscape));
         }
 
         if (query is FgListQuery { ReadyOnly: true })

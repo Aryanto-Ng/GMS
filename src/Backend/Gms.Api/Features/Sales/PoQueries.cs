@@ -166,9 +166,9 @@ public sealed class PoQueries(GmsDbContext db, ICurrentUser user, AppTimeZone zo
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            pos = pos.Where(p => EF.Functions.ILike(p.Code, pattern)
-                                 || EF.Functions.ILike(p.CustomerPoNumber ?? "", pattern)
-                                 || db.Customers.Any(c => c.Id == p.CustomerId && EF.Functions.ILike(c.Name, pattern)));
+            pos = pos.Where(p => EF.Functions.ILike(p.Code, pattern, Paging.LikeEscape)
+                                 || EF.Functions.ILike(p.CustomerPoNumber ?? "", pattern, Paging.LikeEscape)
+                                 || db.Customers.Any(c => c.Id == p.CustomerId && EF.Functions.ILike(c.Name, pattern, Paging.LikeEscape)));
         }
 
         if (query.Terlambat)

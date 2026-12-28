@@ -27,9 +27,12 @@ public sealed class Costing : VersionedEntity
     public Guid? SubmittedBy { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
 
-    /// <summary>Pemutus terakhir: approve, reject, atau batal jadwal.</summary>
+    /// <summary>Pemutus ajuan: approve atau reject. Tidak diubah oleh pembatalan jadwal (AC-CS-19).</summary>
     public Guid? DecidedBy { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }
+
+    public Guid? CancelledBy { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
 
     /// <summary>Alasan tolak atau batal jadwal.</summary>
     public string? DecisionReason { get; set; }

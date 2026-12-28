@@ -20,7 +20,7 @@ public sealed class GlobalChangeQueries(GmsDbContext db, AppTimeZone zone, TimeP
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pattern = Paging.LikePattern(q.Trim());
-            set = set.Where(g => EF.Functions.ILike(g.Code, pattern) || EF.Functions.ILike(g.Reason, pattern));
+            set = set.Where(g => EF.Functions.ILike(g.Code, pattern, Paging.LikeEscape) || EF.Functions.ILike(g.Reason, pattern, Paging.LikeEscape));
         }
 
         return set;

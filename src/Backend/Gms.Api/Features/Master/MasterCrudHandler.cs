@@ -94,7 +94,7 @@ public abstract partial class MasterCrudHandler<TEntity, TList, TDetail, TSave>(
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            set = set.Where(e => EF.Functions.ILike(e.Code, pattern) || EF.Functions.ILike(e.Name, pattern));
+            set = set.Where(e => EF.Functions.ILike(e.Code, pattern, Paging.LikeEscape) || EF.Functions.ILike(e.Name, pattern, Paging.LikeEscape));
         }
 
         set = ApplySort(set, query.Sort);
@@ -111,7 +111,7 @@ public abstract partial class MasterCrudHandler<TEntity, TList, TDetail, TSave>(
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pattern = Paging.LikePattern(q.Trim());
-            set = set.Where(e => EF.Functions.ILike(e.Code, pattern) || EF.Functions.ILike(e.Name, pattern));
+            set = set.Where(e => EF.Functions.ILike(e.Code, pattern, Paging.LikeEscape) || EF.Functions.ILike(e.Name, pattern, Paging.LikeEscape));
         }
 
         return await set.OrderBy(e => e.Code).Take(50).Select(e => new LookupItem(e.Id, e.Code, e.Name)).ToListAsync(ct);

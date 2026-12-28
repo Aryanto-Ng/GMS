@@ -26,3 +26,6 @@ Simpan pembatalan di kolom terpisah (mis. `CancelledBy`, `CancelledAt`; alasan b
 
 ## Tes
 `CostingAcceptanceTests.Riwayat_versi_dibatalkan_tetap_menyimpan_approver` (diberi `Skip`; hapus `Skip` setelah diperbaiki).
+
+## Perbaikan (Backend, 2026-12-29)
+Diperbaiki; `Skip` pada tes reproduksi dihapus. Kolom `cancelled_by/at` + migrasi `AddCostingCancellation`. Baris yang sudah dibatalkan sebelum migrasi: approver tidak dipulihkan (hanya ada di audit log). Menunggu verifikasi QA.

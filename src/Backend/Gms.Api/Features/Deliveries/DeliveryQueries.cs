@@ -57,7 +57,7 @@ public sealed class DeliveryQueries(GmsDbContext db, ICurrentUser user)
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            rows = rows.Where(r => EF.Functions.ILike(r.Code, pattern) || EF.Functions.ILike(r.PoCode, pattern) || EF.Functions.ILike(r.CustomerPoNumber ?? "", pattern));
+            rows = rows.Where(r => EF.Functions.ILike(r.Code, pattern, Paging.LikeEscape) || EF.Functions.ILike(r.PoCode, pattern, Paging.LikeEscape) || EF.Functions.ILike(r.CustomerPoNumber ?? "", pattern, Paging.LikeEscape));
         }
 
         var ordered = rows.OrderByDescending(r => r.Date).ThenByDescending(r => r.Code);

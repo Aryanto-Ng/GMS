@@ -141,7 +141,7 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 - [x] **1. System Analyst:** FSD disetujui user (2026-12-28).
 - [x] **2. UI/UX Designer:** `docs/Design/Costing-UI.md` + revisi fondasi dan lima dokumen modul (2026-12-28).
 - [x] **3. Architect:** kontrak `Gms.Shared/Costings`, skema + migrasi `AddCosting`, ADR-017, ApiConventions 4.13 (2026-12-28).
-- [ ] **4. Backend Developer:** (dibuka QA 2026-12-28: BUG-004 s.d. BUG-007) slice `Features/Costings` (siklus, massal, widget, ekspor), migrasi `CostingCutover`, peralihan pembacaan tarif, NE-13/14/15 (2026-12-28).
+- [x] **4. Backend Developer:** (BUG-004 s.d. BUG-007 diperbaiki 2026-12-29) slice `Features/Costings` (siklus, massal, widget, ekspor), migrasi `CostingCutover`, peralihan pembacaan tarif, NE-13/14/15 (2026-12-28).
 - [x] **5. Frontend Developer:** layar Costing (daftar, detail/approval, massal), widget W-14 s.d. W-16, tautan dari tab Tarif FG, ekspor Excel (2026-12-28).
 - [ ] **7. QA Engineer**
 - [ ] **8. DevOps** (migrasi tarif lama menjadi costing versi 1)
@@ -164,3 +164,4 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 > - [QA → Backend] 2026-12-28: **QA Costing dijalankan, belum lulus** (kotak 7 belum dicentang). Perbaiki: **BUG-006 (tinggi, lintas modul)** pencarian berisi `_` `%` `\` selalu kosong; **BUG-004** layar approval tidak menerima ketidakcocokan routing/size; **BUG-005** approver hilang dari riwayat saat jadwal dibatalkan (perlu kolom baru, libatkan Architect); **BUG-007** daftar costing tidak dapat dicari dengan kode costing. Detail di `docs/Bugs/`. Setiap bug punya tes reproduksi ber-`Skip`: hapus `Skip` setelah diperbaiki.
 > - [QA] Ditambah `CostingAcceptanceTests` (AC dan edge case yang belum dicakup), `SearchSpecialCharTests`, dan 1 E2E (kode FG bergaris miring, tolak beralasan, revisi). `DialogE2ETests` diperbaiki (kotak cari tidak pernah diterapkan; gagal begitu pengguna lebih dari 25). Belum diuji: CI Linux (belum di-push).
 > - [QA → User] Perlu keputusan (bukan bug pasti): pemegang izin Perubahan Massal tanpa `Costing.View` tetap melihat rate dan tarif di pratinjau (NFR FSD: tarif hanya untuk yang berizin); dan `Apply` tidak berguna tanpa `Create` karena pratinjau mensyaratkan `Create`.
+> - [Backend → QA] 2026-12-29: **BUG-004 s.d. BUG-007 diperbaiki**, mohon verifikasi ulang. API 562/562 (Windows dan Linux), bUnit 442/442, E2E 51/51, tanpa tes dilewati. Migrasi baru `AddCostingCancellation` (restart Gms.Api agar diterapkan). Sentuhan kecil di Frontend: pesan "Jadwal dibatalkan oleh …" di detail costing dan `MockCostingApi` memakai pelaku pembatalan. Pencarian baru wajib memakai `ILike(kolom, pola, Paging.LikeEscape)`. Keputusan izin Perubahan Massal (catatan QA → User) masih menunggu.

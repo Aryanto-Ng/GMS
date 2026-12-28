@@ -27,6 +27,8 @@ public sealed class MockCostingStore
         public DateTimeOffset? SubmittedAt { get; set; }
         public string? DecidedBy { get; set; }
         public DateTimeOffset? DecidedAt { get; set; }
+        public string? CancelledBy { get; set; }
+        public DateTimeOffset? CancelledAt { get; set; }
         public string? Reason { get; set; }
         public string? ChangeCode { get; init; }
         public uint RowVersion { get; set; } = 1;
@@ -185,7 +187,7 @@ public sealed class MockCostingApi(MockCostingStore store, AuthenticationStatePr
         {
             IReadOnlyList<CostingHistoryItem> items = store.Versions.Where(v => v.FgId == fgId).OrderByDescending(v => v.Number)
                 .Select(v => new CostingHistoryItem(v.Id, v.Code, v.Number, store.Display(v), v.Origin, v.EffectiveDate,
-                    v.SubmittedBy, v.SubmittedAt, v.DecidedBy, v.DecidedAt, v.Reason)).ToList();
+                    v.SubmittedBy, v.SubmittedAt, v.DecidedBy, v.DecidedAt, v.Reason, v.CancelledBy, v.CancelledAt)).ToList();
             return Task.FromResult(items);
         }
     }
@@ -286,7 +288,7 @@ public sealed class MockCostingApi(MockCostingStore store, AuthenticationStatePr
 
         return new CostingDetailDto(v.Id, v.Code, v.FgId, v.FgCode, v.FgName, v.Number, v.Status, display, v.Origin, v.EffectiveDate, v.Notes,
             v.SubmittedBy, v.SubmittedAt, v.DecidedBy, v.DecidedAt, v.Reason, v.ChangeCode, sizes, lineDtos, totals, comparison, issues,
-            actions, own, v.Status == CostingStatus.PendingApproval && v.EffectiveDate < MockCostingStore.Today, openCode, v.RowVersion);
+            actions, own, v.Status == CostingStatus.PendingApproval && v.EffectiveDate < MockCostingStore.Today, openCode, v.RowVersion, v.CancelledBy, v.CancelledAt);
     }
 
     public async Task<CostingDetailDto> CreateAsync(CreateCostingRequest request, CancellationToken ct = default)
@@ -443,8 +445,8 @@ public sealed class MockCostingApi(MockCostingStore store, AuthenticationStatePr
             }
 
             v.Status = CostingStatus.Cancelled;
-            v.DecidedBy = user.DisplayName();
-            v.DecidedAt = DateTimeOffset.UtcNow;
+            v.CancelledBy = user.DisplayName();
+            v.CancelledAt = DateTimeOffset.UtcNow;
             v.Reason = request.Reason;
         });
 

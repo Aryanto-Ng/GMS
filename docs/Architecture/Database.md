@@ -480,7 +480,7 @@ Konvensi dan alasan: ADR-017. Entitas: `Gms.Domain/Costings`.
 
 | Tabel | Kolom penting | Constraint dan indeks |
 |---|---|---|
-| `costings` [RV] | `id`, `fg_id` FK, `version`, `code` citext (`CST-{KodeFG}-v{n}`), `status`, `origin` (`Manual`/`Mass`/`Migration`), `effective_date`?, `notes`?, `submitted_by/at`?, `decided_by/at`?, `decision_reason`?, `global_change_id`? | Unik `code`; unik `(fg_id, version)`; **unik parsial** `(fg_id)` untuk Draft/PendingApproval/Rejected; **unik parsial** `(fg_id, effective_date)` untuk Approved; CHECK: PendingApproval/Approved wajib `effective_date` |
+| `costings` [RV] | `id`, `fg_id` FK, `version`, `code` citext (`CST-{KodeFG}-v{n}`), `status`, `origin` (`Manual`/`Mass`/`Migration`), `effective_date`?, `notes`?, `submitted_by/at`?, `decided_by/at`? (approve/reject), `cancelled_by/at`? (batal jadwal), `decision_reason`?, `global_change_id`? | Unik `code`; unik `(fg_id, version)`; **unik parsial** `(fg_id)` untuk Draft/PendingApproval/Rejected; **unik parsial** `(fg_id, effective_date)` untuk Approved; CHECK: PendingApproval/Approved wajib `effective_date` |
 | `costing_lines` (CASCADE) | PK `(costing_id, process_id)`; `seq`, `rate_per_second` numeric(18,5)?, `adjustment_percent` numeric(9,2) | rate > 0, adj >= 0 |
 | `costing_cells` (CASCADE) | PK `(costing_id, process_id, size_id)`; `standard_seconds` numeric(12,2)?, `tariff` numeric(18,5)? | > 0 bila terisi |
 | `costing_global_changes` [RV] | `code` (`CM-YYYYMM-NNNN`), `status`, `percent`, `effective_date`, `reason`, `customer_id`?, `fg_kind`?, `process_ids` uuid[], `excluded_fg_ids` uuid[], `applied_by/at`, `cancelled_by/at` | `percent > -100 AND percent <> 0` |

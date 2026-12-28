@@ -54,9 +54,9 @@ public sealed class ListAuditLogsHandler(GmsDbContext db, AppTimeZone zone)
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            logs = logs.Where(a => EF.Functions.ILike(a.ActorUsername ?? "", pattern)
-                                   || EF.Functions.ILike(a.TargetId ?? "", pattern)
-                                   || EF.Functions.ILike(a.TargetType ?? "", pattern));
+            logs = logs.Where(a => EF.Functions.ILike(a.ActorUsername ?? "", pattern, Paging.LikeEscape)
+                                   || EF.Functions.ILike(a.TargetId ?? "", pattern, Paging.LikeEscape)
+                                   || EF.Functions.ILike(a.TargetType ?? "", pattern, Paging.LikeEscape));
         }
 
         return await logs

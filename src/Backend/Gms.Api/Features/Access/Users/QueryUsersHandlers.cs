@@ -22,7 +22,7 @@ public sealed class ListUsersHandler(GmsDbContext db, TimeProvider time)
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            users = users.Where(u => EF.Functions.ILike(u.UserName!, pattern) || EF.Functions.ILike(u.FullName, pattern));
+            users = users.Where(u => EF.Functions.ILike(u.UserName!, pattern, Paging.LikeEscape) || EF.Functions.ILike(u.FullName, pattern, Paging.LikeEscape));
         }
 
         users = query.Status switch

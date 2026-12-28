@@ -318,9 +318,9 @@ public sealed class WoQueries(GmsDbContext db, ICurrentUser user, AppTimeZone zo
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
             var pattern = Paging.LikePattern(query.Q.Trim());
-            wos = wos.Where(w => EF.Functions.ILike(w.Code, pattern)
+            wos = wos.Where(w => EF.Functions.ILike(w.Code, pattern, Paging.LikeEscape)
                                  || db.PurchaseOrders.Any(p => p.Id == w.PoId
-                                     && (EF.Functions.ILike(p.Code, pattern) || EF.Functions.ILike(p.CustomerPoNumber ?? "", pattern))));
+                                     && (EF.Functions.ILike(p.Code, pattern, Paging.LikeEscape) || EF.Functions.ILike(p.CustomerPoNumber ?? "", pattern, Paging.LikeEscape))));
         }
 
         if (query.Terlambat)

@@ -63,7 +63,7 @@ public sealed class CostingQueries(GmsDbContext db, ICurrentUser user, AppTimeZo
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pattern = Paging.LikePattern(q.Trim());
-            fgs = fgs.Where(f => EF.Functions.ILike(f.Code, pattern) || EF.Functions.ILike(f.Name, pattern));
+            fgs = fgs.Where(f => EF.Functions.ILike(f.Code, pattern, Paging.LikeEscape) || EF.Functions.ILike(f.Name, pattern, Paging.LikeEscape));
         }
 
         return fgs;
@@ -71,8 +71,17 @@ public sealed class CostingQueries(GmsDbContext db, ICurrentUser user, AppTimeZo
 
     private IQueryable<Costing> Filtered(string? q, Guid? customerId)
     {
-        var fgIds = FilteredFgs(q, customerId).Select(f => f.Id);
-        return db.Costings.AsNoTracking().Where(c => fgIds.Contains(c.FgId));
+        var fgIds = FilteredFgs(null, customerId).Select(f => f.Id);
+        var costings = db.Costings.AsNoTracking().Where(c => fgIds.Contains(c.FgId));
+        if (string.IsNullOrWhiteSpace(q))
+        {
+            return costings;
+        }
+
+        // Kotak cari daftar: kode/nama FG ATAU kode costing.
+        var matchingFgIds = FilteredFgs(q, customerId).Select(f => f.Id);
+        var pattern = Paging.LikePattern(q.Trim());
+        return costings.Where(c => matchingFgIds.Contains(c.FgId) || EF.Functions.ILike(c.Code, pattern, Paging.LikeEscape));
     }
 
     public async Task<PagedResult<CostingListItem>> ListAsync(CostingListQuery query, CancellationToken ct)
@@ -171,12 +180,15 @@ public sealed class CostingQueries(GmsDbContext db, ICurrentUser user, AppTimeZo
                 c.SubmittedAt,
                 Decider = db.Users.Where(u => u.Id == c.DecidedBy).Select(u => u.FullName).FirstOrDefault(),
                 c.DecidedAt, c.DecisionReason,
+                Canceller = db.Users.Where(u => u.Id == c.CancelledBy).Select(u => u.FullName).FirstOrDefault(),
+                c.CancelledAt,
             })
             .ToListAsync(ct);
 
         return rows.Select(r => new CostingHistoryItem(r.Id, r.Code, r.Version,
             Display(r.Status, r.EffectiveDate, current is not null && r.Id != current.Id, today), r.Origin, r.EffectiveDate,
-            r.Submitter, r.SubmittedAt, r.Decider, r.DecidedAt, r.DecisionReason)).ToList();
+            r.Submitter, r.SubmittedAt, r.Decider, r.DecidedAt, r.DecisionReason,
+            r.Canceller, r.CancelledAt)).ToList();
     }
 
     // ===== Detail =====
@@ -197,9 +209,6 @@ public sealed class CostingQueries(GmsDbContext db, ICurrentUser user, AppTimeZo
 
         var editable = costing.Status is CostingStatus.Draft or CostingStatus.Rejected;
         var issues = new List<CostingStructureIssue>();
-        IReadOnlyList<SizeRef> sizes;
-        List<CostingLine> lines;
-
         var storedProcessIds = costing.Lines.Select(l => l.ProcessId).ToHashSet();
         var storedSizeIds = costing.Lines.SelectMany(l => l.Cells).Select(c => c.SizeId).ToHashSet();
         var processNames = await db.Processes.AsNoTracking().Where(p => storedProcessIds.Contains(p.Id))
@@ -208,7 +217,13 @@ public sealed class CostingQueries(GmsDbContext db, ICurrentUser user, AppTimeZo
             .OrderBy(z => z.SortOrder).ThenBy(z => z.Code)
             .Select(z => new SizeRef(z.Id, z.Code, z.Name, z.SortOrder)).ToListAsync(ct);
 
-        if (editable)
+        // Bawaan: apa yang tersimpan. Hanya versi yang masih dapat diubah disesuaikan dengan struktur FG saat ini.
+        IReadOnlyList<SizeRef> sizes = storedSizes;
+        var lines = costing.Lines.OrderBy(l => l.Seq).ToList();
+
+        // Pending Approval juga diperiksa agar approver melihat selisihnya sebelum menyetujui (AC-CS-09);
+        // grid yang ditampilkan tetap sel tersimpan.
+        if (editable || costing.Status == CostingStatus.PendingApproval)
         {
             var structure = await CostingStructure.LoadAsync(db, costing.FgId, ct);
             foreach (var step in structure.Steps)
@@ -227,27 +242,25 @@ public sealed class CostingQueries(GmsDbContext db, ICurrentUser user, AppTimeZo
             issues.AddRange(storedSizes.Where(z => structure.Sizes.All(s => s.Id != z.Id))
                 .Select(z => new CostingStructureIssue(CostingStructureIssueKind.SizeRemoved, z.Code)));
 
-            sizes = structure.Sizes;
-            lines = CostingLines.Build(costing.Id, structure, costing.Lines);
-
-            // Rate bawaan hanya mengisi baris BARU; baris tersimpan yang rate-nya dikosongkan pengguna tetap kosong.
-            foreach (var line in lines.Where(l => storedProcessIds.Contains(l.ProcessId)))
+            if (editable)
             {
-                var stored = costing.Lines.Single(l => l.ProcessId == line.ProcessId);
-                if (stored.RatePerSecond is null)
+                sizes = structure.Sizes;
+                lines = CostingLines.Build(costing.Id, structure, costing.Lines);
+
+                // Rate bawaan hanya mengisi baris BARU; baris tersimpan yang rate-nya dikosongkan pengguna tetap kosong.
+                foreach (var line in lines.Where(l => storedProcessIds.Contains(l.ProcessId)))
                 {
-                    line.RatePerSecond = null;
-                    foreach (var cell in line.Cells)
+                    var stored = costing.Lines.Single(l => l.ProcessId == line.ProcessId);
+                    if (stored.RatePerSecond is null)
                     {
-                        cell.Tariff = null;
+                        line.RatePerSecond = null;
+                        foreach (var cell in line.Cells)
+                        {
+                            cell.Tariff = null;
+                        }
                     }
                 }
             }
-        }
-        else
-        {
-            sizes = storedSizes;
-            lines = costing.Lines.OrderBy(l => l.Seq).ToList();
         }
 
         var lineDtos = lines.Select(l =>
@@ -269,7 +282,7 @@ public sealed class CostingQueries(GmsDbContext db, ICurrentUser user, AppTimeZo
         var current = await EffectiveTariffs.CurrentAsync(db, costing.FgId, today, ct);
         var display = Display(costing.Status, costing.EffectiveDate, current is not null && current.Id != costing.Id, today);
 
-        var names = await db.Users.AsNoTracking().Where(u => u.Id == costing.SubmittedBy || u.Id == costing.DecidedBy)
+        var names = await db.Users.AsNoTracking().Where(u => u.Id == costing.SubmittedBy || u.Id == costing.DecidedBy || u.Id == costing.CancelledBy)
             .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
         var globalCode = costing.GlobalChangeId is { } gid
             ? await db.CostingGlobalChanges.AsNoTracking().Where(g => g.Id == gid).Select(g => g.Code).FirstOrDefaultAsync(ct)
@@ -285,7 +298,8 @@ public sealed class CostingQueries(GmsDbContext db, ICurrentUser user, AppTimeZo
             AllowedActions(costing, display, own, fg.IsActive, openCode),
             own,
             costing.Status == CostingStatus.PendingApproval && costing.EffectiveDate < today,
-            openCode, costing.RowVersion);
+            openCode, costing.RowVersion,
+            costing.CancelledBy is { } x ? names.GetValueOrDefault(x) : null, costing.CancelledAt);
     }
 
     private static List<CostingSizeTotal> Totals(IReadOnlyList<CostingLine> lines, IReadOnlyList<SizeRef> sizes) =>

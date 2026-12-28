@@ -24,3 +24,6 @@ Pada `Filtered`, cocokkan juga `Costing.Code`. Perhatikan BUG-006 (karakter esca
 
 ## Tes
 `CostingCodeSearchTests.Cari_kode_costing_menemukan_versinya` (diberi `Skip`; hapus `Skip` setelah diperbaiki).
+
+## Perbaikan (Backend, 2026-12-29)
+Diperbaiki; `Skip` pada tes reproduksi dihapus. Menunggu verifikasi QA.

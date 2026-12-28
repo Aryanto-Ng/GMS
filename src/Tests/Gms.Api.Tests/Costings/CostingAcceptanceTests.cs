@@ -244,7 +244,7 @@ public sealed class CostingAcceptanceTests(ApiFixture fixture)
         Assert.Equal(widget.Oldest.OrderBy(i => i.At).Select(i => i.Id), widget.Oldest.Select(i => i.Id));
     }
 
-    [Fact(Skip = "BUG-004")] // AC-CS-09 + Costing-UI 5.3: layar approval butuh daftar ketidakcocokan
+    [Fact] // AC-CS-09 + Costing-UI 5.3: layar approval butuh daftar ketidakcocokan
     public async Task Detail_PendingApproval_memuat_ketidakcocokan_routing()
     {
         var fg = await H.NewReadyFgAsync(fillTariffs: false);
@@ -256,7 +256,7 @@ public sealed class CostingAcceptanceTests(ApiFixture fixture)
         Assert.Contains(detail.StructureIssues, i => i.Kind == CostingStructureIssueKind.StepAdded && i.Subject == "QC");
     }
 
-    [Fact(Skip = "BUG-005")] // AC-CS-19: riwayat tetap menyebut siapa yang menyetujui versi yang jadwalnya kemudian dibatalkan
+    [Fact] // AC-CS-19: riwayat tetap menyebut siapa yang menyetujui versi yang jadwalnya kemudian dibatalkan
     public async Task Riwayat_versi_dibatalkan_tetap_menyimpan_approver()
     {
         var fg = await H.NewReadyFgAsync(fillTariffs: false);
@@ -273,5 +273,10 @@ public sealed class CostingAcceptanceTests(ApiFixture fixture)
         await using var db = H.CreateDbContext();
         var row = await db.Costings.AsNoTracking().SingleAsync(c => c.Id == cancelled.Id);
         Assert.Equal(approver.Id, row.DecidedBy);
+        Assert.Equal(canceller.Id, row.CancelledBy);
+        var history = Assert.Single((await H.Api.GetAsync($"/api/v1/costings/history?fgId={fg.Fg.Id}", canceller.Token))
+            .Ok().As<List<CostingHistoryItem>>());
+        Assert.Equal(cancelled.DecidedByName, history.DecidedByName);
+        Assert.Equal(cancelled.CancelledByName, history.CancelledByName);
     }
 }

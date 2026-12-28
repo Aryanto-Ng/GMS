@@ -19,6 +19,12 @@ public static class Paging
         return new PagedResult<T>(items, p, size, total);
     }
 
+    /// <summary>
+    /// Karakter escape untuk <see cref="LikePattern"/>. Wajib diberikan sebagai argumen ketiga <c>ILike</c>:
+    /// tanpa itu Npgsql menghasilkan <c>ESCAPE ''</c> sehingga backslash dicari secara harfiah.
+    /// </summary>
+    public const string LikeEscape = "\\";
+
     /// <summary>Meloloskan karakter khusus pola LIKE agar pencarian teks bebas aman.</summary>
     public static string LikePattern(string text) =>
         "%" + text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";

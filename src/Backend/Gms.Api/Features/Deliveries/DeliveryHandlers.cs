@@ -93,8 +93,8 @@ public sealed class DeliveryContextHandler(GmsDbContext db, AppTimeZone zone, Ti
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pattern = Paging.LikePattern(q.Trim());
-            pos = pos.Where(p => EF.Functions.ILike(p.Code, pattern) || EF.Functions.ILike(p.CustomerPoNumber ?? "", pattern)
-                                 || db.Customers.Any(c => c.Id == p.CustomerId && EF.Functions.ILike(c.Name, pattern)));
+            pos = pos.Where(p => EF.Functions.ILike(p.Code, pattern, Paging.LikeEscape) || EF.Functions.ILike(p.CustomerPoNumber ?? "", pattern, Paging.LikeEscape)
+                                 || db.Customers.Any(c => c.Id == p.CustomerId && EF.Functions.ILike(c.Name, pattern, Paging.LikeEscape)));
         }
 
         var rows = await pos.Select(p => new
