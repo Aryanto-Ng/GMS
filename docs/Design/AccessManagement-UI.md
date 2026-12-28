@@ -223,3 +223,11 @@ Acuan: `docs/Design.md` v2.0 dan `docs/Design/_Foundation-UI.md` v3.0. Nama komp
 - **Khusus modul:** `TextField`/`LookupSelect` (FormField) untuk form pengguna dan role; `Dialog` untuk Reset Password, Nonaktifkan/Aktifkan, Buka Kunci, Hapus Role, ringkasan perubahan matriks; matriks izin berupa grid `role="grid"` dengan checkbox; daftar aturan password (ikon centang/silang); halaman Form masuk (`LoginLayout`, latar SVG).
 - **Token yang dipakai:** `--brand` (primary, fokus), `--s1` (input), `--fg3` (garis bawah input), `--sh16` (kartu login), kelas `t-ok` (Aktif), `t-err` (Terkunci), `t-obs` (Nonaktif), `t-warn` (peringatan sesi). Tidak ada hex/px mentah.
 - **Deviasi:** tidak ada. Catatan: Ganti Password sukarela sebagai halaman penuh (Static SSR) tidak mempertahankan state tab; diajukan sebagai catatan Frontend, bukan deviasi desain.
+
+---
+
+## Revisi Costing (2026-12-28)
+
+Sumber: `docs/Design/Costing-UI.md`. Berlaku menggantikan butir terkait di atas.
+
+Matriks permission mendapat grup modul **Costing** (resource Costing dan Perubahan Biaya Massal) dengan kolom aksi Submit, Approve, Reject, Discard, Apply, Cancel, Export. Keterangan di bawah grup: "Administrator boleh menyetujui ajuannya sendiri; role lain tidak."

@@ -177,3 +177,15 @@ Acuan: `docs/Design.md` v2.0 dan `docs/Design/_Foundation-UI.md` v3.0. Nama komp
 - **Khusus modul:** `StatTile`, `ChartStack`, `ChartBars`, kartu interaktif `DashboardCard` (tile ikon + "Buka detail"), hero satu baris + chip ringkasan, strip Aksi Cepat, `EmptyState` bila peran tanpa widget, panduan instalasi (fase 2).
 - **Token yang dipakai:** `--brand` (aksen atas StatTile 3px), `--brand-t` (tile ikon), `--sh2`/`--sh16` (kartu dan hover), `--fg3` (satuan), warna chart `k1`/`k8`/`k5` mengikuti peta status. Tidak ada hex/px mentah.
 - **Deviasi:** tidak ada.
+
+---
+
+## Revisi Costing (2026-12-28)
+
+Sumber: `docs/Design/Costing-UI.md`. Berlaku menggantikan butir terkait di atas.
+
+Area baru **Costing** (kartu `StatTile` + daftar 5 baris, mengikuti pola widget lain):
+- **Menunggu Approval** (W-14, `Costing.Approve`): jumlah dan 5 ajuan terlama.
+- **Ringkasan Costing** (W-15, `Costing.View`): bar tumpuk status (`ChartStack`), FG tanpa tarif berlaku, 5 aktivitas terbaru.
+- **Ajuan Saya** (W-16, `Costing.Submit`): Draft, Pending Approval, Rejected milik sendiri.
+- Aksi Cepat: **Buat Costing** (`Costing.Create`).

@@ -197,3 +197,15 @@ Acuan: `docs/Design.md` v2.0 dan `docs/Design/_Foundation-UI.md` v3.0. Nama komp
 - **Khusus modul:** `MasterList<T>` + `Dialog` form untuk semua entitas selain FG; FG detail dengan inner tabs; grid tarif (`QtyGrid` mode desimal); `ImportWizard` + `Stepper`; `StatusBadge` Aktif/Nonaktif/Siap Produksi/Belum Siap; tag tipe proses netral.
 - **Token yang dipakai:** `--brand` (primary, tab aktif), `--s1`/`--fg3` (input), tint merah (sel invalid), `--s3`, `--fg2`, badge `t-ok`/`t-obs`/`t-warn`/`t-err`. Tidak ada hex/px mentah.
 - **Deviasi:** dialog Salin dari FG lain menampilkan tabel tarif dalam 480px dengan gulir horizontal (U-1 disetujui: Dialog lebar 720px). Tarif: desimal mengikuti FSD (bukan deviasi).
+
+---
+
+## Revisi Costing (2026-12-28)
+
+Sumber: `docs/Design/Costing-UI.md`. Berlaku menggantikan butir terkait di atas.
+
+- **Tab Tarif FG hanya-baca.** Grid Proses × Size tarif versi yang berlaku hari ini, tanpa "Isi semua size", tanpa Simpan. Di atas grid: "Versi 2 · berlaku sejak 1 Des 2026" dan tombol **Buka Costing** / **Buat Costing** sesuai izin. Ada versi Terjadwal: `MessageBar` info "Tarif baru berlaku mulai 1 Feb 2027" + tautan. Di bawah grid: riwayat versi (kode, status, tanggal mulai).
+- **Tab Kesiapan:** tombol "Buka Tarif" menjadi "Buka Costing"; alasan "Belum ada costing yang disetujui".
+- **Salin dari FG lain:** pratinjau hanya routing, dengan keterangan "Waktu dan rate akan menjadi Draft Costing yang harus disetujui". Setelah simpan: toast sukses + tautan ke draft. Grid tarif pada dialog dihapus.
+- **Form Process (tipe Internal):** field opsional "Rate per detik bawaan", hanya tampil bagi pemegang `Costing.View`, dapat diubah dengan `MasterData.Process.Edit` dan `Costing.Edit`.
+- **Daftar FG, Customer, Process:** tombol header **Ekspor Excel** (izin `Export`).

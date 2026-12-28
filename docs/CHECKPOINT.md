@@ -139,7 +139,7 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 - **Tipe:** Baru + Enhancement (MasterData, AccessManagement, WorkOrder, Beranda, Notifikasi)
 - **Referensi FSD:** `docs/FSD/Costing.md` v1.0 dan bab Enhancements di lima FSD tersebut.
 - [x] **1. System Analyst:** FSD disetujui user (2026-12-28).
-- [ ] **2. UI/UX Designer**
+- [x] **2. UI/UX Designer:** `docs/Design/Costing-UI.md` + revisi fondasi dan lima dokumen modul (2026-12-28).
 - [ ] **3. Architect**
 - [ ] **4. Backend Developer**
 - [ ] **5. Frontend Developer**
@@ -148,3 +148,4 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 - [ ] **9. Security Engineer**
 
 > - [SA → UI/UX] FSD Costing v1.0 disetujui. Rancang: daftar dan riwayat costing, grid Proses × Size, halaman approval (perbandingan), Perubahan Biaya Massal, widget W-14 s.d. W-16, notifikasi NE-13 s.d. NE-15, grid tarif hanya-baca di detail FG, pratinjau rilis WO.
+> - [UI/UX → Architect] Spesifikasi Costing selesai (tanpa komponen atau token baru; mock-up HTML belum dibuat). Kebutuhan server: `Costing-UI.md` bagian 11 (perbandingan per sel, ketidakcocokan routing/size, pratinjau massal, daftar aksi yang diizinkan).

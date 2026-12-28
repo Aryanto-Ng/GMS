@@ -202,3 +202,12 @@ Acuan: `docs/Design.md` v2.0 dan `docs/Design/_Foundation-UI.md` v3.0. Nama komp
 - **Khusus modul:** `Stepper`, `ProgressMatrix`, `StackedProgress`, `QtyGrid` (Buat WO dan Ubah Qty), `StatTile`, `Dialog` (Rilis dengan daftar periksa server, Tandai Selesai, Close, Reopen, Cancel), `StatusBadge` WO.
 - **Token yang dipakai:** `--brand`, `--brand-t`, `--s3` (track progres), warna bar progres dari variabel chart (kuning berjalan, hijau selesai, merah terlambat); badge `t-proc`/`t-prog`/`t-ok`/`t-obs`/`t-err`/`t-warn`. Tidak ada hex/px mentah.
 - **Deviasi:** Ubah Qty dari dialog menjadi mode halaman (akibat U-1). Tidak ada deviasi lain.
+
+---
+
+## Revisi Costing (2026-12-28)
+
+Sumber: `docs/Design/Costing-UI.md`. Berlaku menggantikan butir terkait di atas.
+
+- **Dialog Rilis:** ringkasan snapshot menampilkan "Tarif: CST-KMJ-001-v2 (berlaku sejak 1 Des 2026)". Bila ada versi Terjadwal: `MessageBar` peringatan (tidak memblokir) "Tarif baru berlaku mulai 1 Feb 2027. WO yang dirilis hari ini memakai tarif saat ini."
+- **Tab Tarif WO:** judul snapshot menyebut kode costing bila tersedia.

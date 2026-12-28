@@ -5,7 +5,7 @@
 | Versi | **3.0 (2026-11-13)** — menggantikan v2.0 (AntDesign + MegaMenu/CommandPalette + tema gelap) |
 | Penulis | UI/UX Designer |
 | Platform | Web (Blazor Web App). Mobile **N/A** pada fase 1. |
-| Sumber | `docs/Design.md` **v2.0 (Microsoft Fluent 2)** — acuan tunggal: token, komponen, layout, navigasi. `docs/FSD/*.md`. |
+| Sumber | `docs/Design.md` **v2.1 (Microsoft Fluent 2)** — acuan tunggal: token, komponen, layout, navigasi. `docs/FSD/*.md`. |
 | Mock-up visual | `docs/Design/mockup/index.html` (shell + Beranda + Daftar PO + Detail PO) dan `docs/Design/mockup/login.html` (Form masuk). Dibuka langsung di browser, tanpa server. |
 
 Dokumen ini menerapkan `docs/Design.md` pada GMS. **Bila berbeda dengan `Design.md`, `Design.md` yang berlaku.** Dokumen per modul (`docs/Design/<NamaModul>-UI.md`) merujuk pola di sini dan hanya memuat hal yang spesifik modul.
@@ -117,6 +117,7 @@ Satu tombol per kategori, ikon 16px + label; aktif: teks tebal + garis bawah `--
 | | Atribut (Options) | Size · Color · Satuan · Process | | |
 | | Mitra dan SDM (People) | Customer · Vendor · Pekerja | | |
 | | Impor (ArrowUpload) | | Impor FG · Material · Pekerja | `MasterData.<Resource>.Import` |
+| | Costing (Calculator) | Daftar Costing · Perubahan Biaya Massal | Buat Costing | `Costing.View` / `.Create` · `Costing.GlobalChange.View` |
 | **Administrasi** (ShieldKeyhole) | Hak Akses (LockClosed) | Pengguna · Role dan Hak Akses · Audit Log | Tambah Pengguna · Tambah Role | `AccessManagement.*` |
 | | Notifikasi (Alert) | Pengaturan Notifikasi (Settings) | | `Notifikasi.Pengaturan.View` |
 
@@ -157,6 +158,7 @@ Aturan dasar mengikuti Design.md bagian 6. Keputusan khusus GMS:
 | Surat Jalan | `sj:list` · `sj:{SJ-…}` · `sj:baru` | – |
 | Periode Gaji | `pay:list` · `pay:{GJ-…}` | Oranye: periode Open yang tanggal selesainya sudah lewat |
 | Master Data | `master:{entitas}` · `master:fg:{kode}` · `master:{entitas}:import` | Oranye: FG **Belum Siap** |
+| Costing | `costing:list` · `costing:{kode}` · `costing:baru` · `cost-mass:list` · `cost-mass:{kode}` | Oranye: costing Rejected |
 | Notifikasi | `notif:all` · `admin:notif-settings` | – |
 | Pengguna / Role / Audit | `admin:users` · `admin:user:{username}` · `admin:roles` · `admin:role:{nama}` · `admin:audit` | – |
 
@@ -227,6 +229,8 @@ Nama status dokumen tetap Inggris (FSD). Kondisi turunan memakai bahasa UI. Badg
 | Customer PO | Draft → Confirmed → In Progress → Completed *(Cancelled = badge abu di PageHeader, stepper disembunyikan)* |
 | Work Order | Draft → Released → In Progress → Completed → Closed *(Cancelled idem)* |
 | Periode Gaji | Open → Closed |
+| Costing FG | Draft → Pending Approval → Approved *(status lain: `Costing-UI.md` bagian 2)* |
+| Perubahan Biaya Massal | Pilih → Pratinjau → Terapkan |
 | Wizard Impor | Unggah → Periksa → Konfirmasi |
 
 **Bar progres:** berjalan = kuning, selesai (≥100%) = hijau, terlambat = merah; `role="progressbar"` + nilai teks. **Bar PO bertumpuk:** Terkirim = hijau, Dialokasikan = biru, Dalam Produksi = kuning, sisa = `--s3`; legenda + angka tertulis.

@@ -182,3 +182,17 @@ Acuan: `docs/Design.md` v2.0 dan `docs/Design/_Foundation-UI.md` v3.0. Pustaka U
 - **Khusus modul:** `NotificationItem`, lencana lonceng, panel 380px, form pengaturan (field angka/jam, tabel checkbox jenis).
 - **Token yang dipakai:** `--brand`, `--brand-t` (item belum dibaca), `--badge-dot` (lencana), `--fg1`/`--fg2`/`--fg3`, `--s2`/`--s3`, `--bg2`/`--bg3`, `--sh16` (panel), kelas badge `t-proc`/`t-prog`/`t-ok`/`t-obs`/`t-err`/`t-warn`. Tidak ada hex/px mentah.
 - **Deviasi:** tidak ada. (Checkbox dipakai sebagai pengganti toggle karena Design.md tidak mendefinisikan komponen toggle.)
+
+---
+
+## Revisi Costing (2026-12-28)
+
+Sumber: `docs/Design/Costing-UI.md`. Berlaku menggantikan butir terkait di atas.
+
+| Jenis | Judul / keterangan (ID) | Badge |
+|---|---|---|
+| NE-13 | **CST-KMJ-001-v3 menunggu approval** / Diajukan Siti, berlaku mulai 1 Feb 2027. | Pending Approval (kuning) |
+| NE-14 | **CST-KMJ-001-v3 disetujui** / Berlaku mulai 1 Feb 2027. | Approved (hijau) |
+| NE-15 | **CST-KMJ-001-v3 ditolak** / Buka untuk melihat alasan. | Rejected (oranye) |
+
+Chip kategori baru **Costing** di "Semua notifikasi"; ketiga jenis masuk daftar Pengaturan Notifikasi. Tanpa rate atau tarif di teks.
