@@ -14,6 +14,7 @@ public sealed class DialogE2ETests(StackFixture stack)
         var page = await stack.LoginAsAdminAsync();
         await StackFixture.GotoInteractiveAsync(page, "/admin/users");
         await page.GetByLabel("Cari username/nama").FillAsync(user);
+        await page.GetByLabel("Cari username/nama").PressAsync("Tab"); // filter diterapkan saat "change"; tanpa ini pengguna bisa di halaman 2
         var open = page.GetByRole(AriaRole.Button, new() { Name = $"Nonaktifkan {user}" });
         await Expect(open).ToBeVisibleAsync();
 

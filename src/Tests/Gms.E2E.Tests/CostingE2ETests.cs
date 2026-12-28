@@ -73,4 +73,57 @@ public sealed class CostingE2ETests(StackFixture stack)
 
         Assert.Empty(errors);
     }
+
+    [Fact]
+    public async Task Kode_FG_berkarakter_khusus_dapat_dibuka_lalu_tolak_wajib_beralasan_dan_direvisi()
+    {
+        var data = await stack.Seed.CreateBaseDataAsync();
+        var fgCode = $"QA/{data.FgCode}.v1/B"; // garis miring dan titik menguji rute catch-all ("_" menunggu BUG-006)
+        var fg = await stack.Seed.PostAsync<Gms.Shared.Master.FgDto>("/api/v1/master/fgs",
+            new Gms.Shared.Master.SaveFgRequest(fgCode, "Kemeja Khusus", "Kemeja", data.CustomerId, null));
+        var sizes = await stack.Seed.PutAsync<Gms.Shared.Master.FgSizesDto>($"/api/v1/master/fgs/{fg.Id}/sizes",
+            new Gms.Shared.Master.SaveFgSizesRequest([data.SizeSId], false, fg.RowVersion));
+        await stack.Seed.PutAsync<Gms.Shared.Master.FgRoutingDto>($"/api/v1/master/fgs/{fg.Id}/routing",
+            new Gms.Shared.Master.SaveRoutingRequest([data.CuttingId], false, sizes.RowVersion));
+        var draft = await stack.Seed.PostAsync<Gms.Shared.Costings.CostingDetailDto>("/api/v1/costings",
+            new Gms.Shared.Costings.CreateCostingRequest(fg.Id));
+
+        var page = await stack.LoginAsAdminAsync();
+        var errors = new List<string>();
+        page.PageError += (_, error) => errors.Add(error);
+
+        // Dibuka dari daftar (klik tautan), bukan hanya lewat URL.
+        await StackFixture.GotoInteractiveAsync(page, "/costing");
+        await page.GetByLabel("Cari FG atau kode costing").FillAsync(fgCode);
+        await page.GetByLabel("Cari FG atau kode costing").PressAsync("Tab");
+        await Expect(page.Locator(".gms-table tbody tr")).ToHaveCountAsync(1); // tunggu hasil filter, bukan daftar lama
+        await page.GetByRole(AriaRole.Link, new() { Name = draft.Code }).ClickAsync();
+        await Expect(page.Locator(".gms-costing")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = $"{draft.Code} · Kemeja Khusus" })).ToBeVisibleAsync();
+
+        // Muat ulang penuh pada URL yang sama.
+        await page.RunAndWaitForWebSocketAsync(async () => await page.ReloadAsync());
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = $"{draft.Code} · Kemeja Khusus" })).ToBeVisibleAsync();
+
+        await page.GetByLabel("Tanggal mulai berlaku").FillAsync(DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        await page.GetByLabel(new Regex("^Cutting .*rate per detik$")).FillAsync("5");
+        await page.GetByLabel(new Regex("^Cutting .*waktu standar detik$")).FillAsync("100");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Simpan Draft" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Ajukan Approval" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "Ajukan Approval?" }).GetByRole(AriaRole.Button, new() { Name = "Ajukan Approval" }).ClickAsync();
+
+        // Tolak: aksi destruktif memakai dialog dengan alasan wajib.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Tolak" }).ClickAsync();
+        var reject = page.GetByRole(AriaRole.Dialog, new() { Name = "Tolak costing?" });
+        var confirm = reject.GetByRole(AriaRole.Button, new() { Name = "Tolak Costing" });
+        await Expect(confirm).ToBeDisabledAsync();
+        await reject.GetByRole(AriaRole.Textbox).FillAsync("Waktu terlalu lama");
+        await reject.GetByRole(AriaRole.Textbox).PressAsync("Tab");
+        await confirm.ClickAsync();
+        await Expect(page.GetByText(new Regex("Ditolak oleh .*: Waktu terlalu lama"))).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Revisi" }).ClickAsync();
+        await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Simpan Draft" })).ToBeVisibleAsync();
+
+        Assert.Empty(errors);
+    }
 }
