@@ -26,13 +26,13 @@
   </PropertyGroup>
 
   <ItemGroup Label="Data (EF Core + PostgreSQL + Identity)">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
   </ItemGroup>
 
   <ItemGroup Label="Tooling migrasi (PrivateAssets pada PackageReference)">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup Label="Pengujian">
@@ -53,8 +53,10 @@
   </ItemGroup>
 
   <ItemGroup Label="Pin dependensi transitif (perbaikan keamanan, diizinkan user 2026-11-09)">
-    <!-- PDFsharp 6.2.4 menarik 8.0.1 (GHSA-2fmv-rv2c-59x7 moderate, GHSA-846f-f764-76mx high). Dipin ke 10.0.14 (tertambal mulai 10.0.13; sejalan dengan EF Core 10.0.14). -->
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+    <!-- PDFsharp 6.2.4 menarik 8.0.1 (GHSA-2fmv-rv2c-59x7 moderate, GHSA-846f-f764-76mx high). Dipin ke 10.0.16 (tertambal mulai 10.0.13; sejalan dengan EF Core 10.0.16). -->
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <!-- bUnit 2.14.0 menarik 10.0.13 (GHSA-rqwp-67g9-2w53 high). Diizinkan user 2026-12-28. -->
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
