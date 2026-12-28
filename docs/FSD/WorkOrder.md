@@ -254,3 +254,16 @@ Tidak ada halaman Static SSR pada modul ini. WebAssembly **tidak dipakai**.
 | Q8 | Vendor dipilih saat pengiriman, bukan di WO | **Disetujui** |
 | Q9 | Tarif tidak terlihat oleh admin produksi | **Disetujui** |
 | Q10 | Cetak/PDF WO ditunda | **Disetujui** |
+
+---
+
+## Enhancements
+
+### ENH-WO-01 — Tarif berdasarkan effective date (Draft, menunggu persetujuan user)
+
+Sumber: `docs/FSD/Costing.md`.
+
+- **AC-WO-E01** Snapshot tarif (AC-WO-10) mengambil versi Costing yang berlaku **pada tanggal rilis** (zona waktu aplikasi).
+- **AC-WO-E02** Pemeriksaan Siap Produksi saat rilis memakai versi yang sama.
+- **AC-WO-E03** Pratinjau rilis menampilkan versi costing yang dipakai, serta peringatan (tidak memblokir) bila ada versi Terjadwal beserta tanggal mulainya.
+- Payroll tetap memakai tarif snapshot WO.

@@ -330,13 +330,13 @@ Tidak ada halaman Static SSR pada modul ini. WebAssembly **tidak dipakai** (peng
 
 Sumber: merge PCMS, lihat `docs/FSD/Costing.md`. Berlaku menggantikan butir terkait di atas.
 
-- **AC-MD-E01** Grid tarif pada detail FG menjadi **hanya-baca**. Tarif hanya berubah lewat Costing yang disetujui. Menggantikan AC-MD-23, AC-MD-24, dan bagian input pada AC-MD-22. Detail FG menampilkan versi costing aktif dan tautan ke costing.
+- **AC-MD-E01** Grid tarif pada detail FG menjadi **hanya-baca**. Tarif hanya berubah lewat Costing yang disetujui. Menggantikan AC-MD-23, AC-MD-24, dan bagian input pada AC-MD-22. Detail FG menampilkan tarif versi yang berlaku hari ini, penanda bila ada versi Terjadwal, dan tautan ke costing.
 - **AC-MD-E02** Permission `MasterData.Tarif.Edit` dihapus. `MasterData.Tarif.View` tetap.
 - **AC-MD-E03** Process bertipe Internal mendapat atribut opsional **Rate per detik bawaan** (Rupiah, > 0, maksimal 5 desimal). Mengubahnya memerlukan `MasterData.Process.Edit` dan `Costing.Edit`; hanya terlihat oleh pemegang `Costing.View`.
-- **AC-MD-E04** "Salin dari FG lain" (AC-MD-27) menyalin Routing saja ke FG. Waktu, rate, dan adjustment dari costing aktif FG sumber disalin menjadi **Costing Draft** pada FG tujuan (size yang cocok saja), yang tetap harus di-submit dan disetujui. Bila FG sumber tidak punya waktu standar, hanya Routing yang disalin.
-- **AC-MD-E05** Kesiapan FG (4.11) tetap: setiap langkah Internal × Size wajib bertarif. Alasan untuk tarif kosong berbunyi "belum ada costing yang disetujui".
+- **AC-MD-E04** "Salin dari FG lain" (AC-MD-27) menyalin Routing saja ke FG. Waktu, rate, dan adjustment dari versi costing Approved terbaru FG sumber disalin menjadi **Costing Draft** pada FG tujuan (size yang cocok saja), yang tetap harus di-submit dan disetujui. Bila FG sumber tidak punya waktu standar, hanya Routing yang disalin.
+- **AC-MD-E05** Kesiapan FG (4.11) tetap: setiap langkah Internal × Size wajib bertarif pada versi yang berlaku hari ini. Alasan untuk tarif kosong berbunyi "belum ada costing yang disetujui".
 - **AC-MD-E06** Daftar FG, Customer, dan Process dapat diekspor ke Excel mengikuti filter. Action baru: `Export` pada `MasterData.FG`, `MasterData.Customer`, `MasterData.Process`.
 
 Catatan: keputusan "BOM ditiadakan" (bagian 1) tetap berlaku untuk **kebutuhan material**. Costing FG adalah daftar biaya proses, bukan BOM material.
 
-Pertanyaan terbuka: PCMS memblokir penonaktifan Customer yang masih punya SKU aktif. Apakah GMS juga memblokir Customer yang masih punya FG aktif?
+Keputusan: GMS **tidak** memblokir penonaktifan Customer yang masih punya FG aktif (aturan PCMS tidak dibawa).
