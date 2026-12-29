@@ -25,6 +25,96 @@ Berkas:
 
 Layout di server (di bawah `*_VPS_PATH`, mis. `/opt/gms`): `prod/` (compose + `.env` + `data/`), `backup/` (konteks build backup), `uat/` (compose + `.env` + `data/`). Pipeline menyalin compose dan skrip, tidak pernah menyentuh `.env` atau `data/`.
 
+## UAT di Render + Supabase
+
+Jalur UAT yang dipakai `deploy-uat.yml`. Bagian 1-3 di bawah berlaku untuk VPS (Production, atau UAT alternatif lewat `deploy/uat`). Batasan paket gratis di bagian ini dicek 2026-12-29 dan dapat berubah.
+
+### A. Supabase (database)
+1. **New project**: nama `gms-uat`, region **Southeast Asia (Singapore)**.
+2. Buat password database yang panjang, huruf dan angka saja (karakter seperti `;` merusak connection string).
+3. **Matikan Data API** (Project Settings > Data API, atau opsinya saat membuat proyek). Aplikasi tidak memakainya; bila aktif, tabel di schema `public`, termasuk data pengguna, dapat terbuka lewat API Supabase.
+4. **Connect** > **Session pooler**, catat host dan username. Jangan pakai *Direct connection* (IPv6 saja di paket gratis) atau *Transaction pooler* (port 6543, tidak menjaga state sesi).
+5. Susun connection string format Npgsql (bukan URI `postgresql://`):
+```
+Host=aws-X-ap-southeast-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.<project-ref>;Password=<password>;SSL Mode=Require;Maximum Pool Size=10
+```
+Tabel dan ekstensi (`citext`, `btree_gist`) dibuat migrasi saat API pertama kali jalan.
+
+### B. Render: dua Web Service dari repository yang sama
+**New > Web Service**, buat API lebih dulu.
+
+| Kolom | API | Web |
+|---|---|---|
+| Name | `gms-api-uat` | `gms-web-uat` |
+| Language | Docker | Docker |
+| Branch | `uat` | `uat` |
+| Region | Singapore | Singapore |
+| Root Directory | kosong | kosong |
+| Dockerfile Path | `./deploy/Dockerfile.api` | `./deploy/Dockerfile.web` |
+| Docker Build Context Directory | `.` | `.` |
+| Instance Type | Free | Free |
+| Health Check Path | `/api/v1/health` | `/healthz` |
+
+Environment API:
+```
+ASPNETCORE_ENVIRONMENT=UAT
+PORT=8080
+ConnectionStrings__Default=<string dari A.5>
+Database__MigrateOnStartup=true
+Database__SeedOnStartup=true
+Seed__DemoData=true
+Seed__AdminUserName=admin
+Seed__AdminPassword=<min. 8 karakter, ada angka>
+App__Comfi__Name=<nama>
+App__Comfi__Address=<alamat>
+App__Konveksi__Name=<nama>
+App__Konveksi__Address=<alamat>
+```
+
+Environment Web:
+```
+ASPNETCORE_ENVIRONMENT=UAT
+PORT=8080
+Api__BaseUrl=https://<api>.onrender.com
+AllowedHosts=<web>.onrender.com
+```
+`Api__BaseUrl` wajib diisi: bawaan `http://api:8080` hanya berlaku di Docker Compose. Pakai URL asli dari Render (bisa berbeda dari nama layanan).
+
+### C. Deploy lewat GitHub Actions
+1. Kedua layanan: Settings > **Auto-Deploy = Off**.
+2. Kedua layanan: Settings > **Deploy Hook**, salin URL (rahasia).
+3. GitHub > repository > Settings > Environments > `uat`: isi `RENDER_DEPLOY_HOOK_API` dan `RENDER_DEPLOY_HOOK_WEB`.
+4. Push ke `uat`, atau **Re-run** workflow "Deploy UAT (Render)". Urutan: tes, hook API, hook Web.
+
+Workflow hijau hanya berarti hook terkirim; pastikan status **Live** di dashboard Render. Kedua hook dipicu hampir bersamaan, jadi Web dapat live lebih dulu daripada API.
+
+### D. Verifikasi
+1. `https://<api>.onrender.com/api/v1/health` membalas `{"status":"ok"}`.
+2. Buka `https://<web>.onrender.com`, login `admin`, ganti password.
+3. Cek data demo di Beranda, PO, dan Costing.
+4. Cetak satu Surat Jalan PDF (menguji font di Linux).
+
+### E. Batasan paket gratis
+- Render tidur setelah 15 menit tanpa trafik, bangun sekitar 1 menit. Buka URL API dan Web beberapa menit sebelum demo.
+- Login hilang setelah restart atau tidur (kunci cookie tidak tersimpan permanen).
+- Jadwal notifikasi tidak jalan saat API tidur; disusulkan saat API menyala.
+- Supabase dijeda bila aktivitas rendah selama 7 hari; pulihkan lewat **Resume project**.
+- API terbuka ke publik (private service Render berbayar). Rate limit login per IP hanya ada di Web, sehingga login langsung ke API hanya dilindungi lockout per akun. Jangan isi UAT dengan data asli.
+- Jangan mengandalkan backup otomatis. Sebelum rilis yang membawa migrasi data, jalankan `pg_dump` manual (versi `pg_dump` minimal sama dengan server):
+```bash
+pg_dump "host=<host pooler> port=5432 user=postgres.<project-ref> dbname=postgres sslmode=require" -n public -Fc -f uat.dump
+```
+
+### F. Pemecahan masalah
+| Gejala | Penyebab yang mungkin |
+|---|---|
+| `Network is unreachable` | memakai Direct connection |
+| `password authentication failed` | username belum `postgres.<project-ref>` |
+| `max clients reached` | turunkan `Maximum Pool Size` |
+| `Belum ada Administrator dan Seed:AdminPassword ...` | `Seed__AdminPassword` kosong |
+| Web membalas 400 | `AllowedHosts` tidak sama dengan domain |
+| Web hidup tapi login gagal | `Api__BaseUrl` salah, atau API masih bangun |
+
 ## 1. Prasyarat server (sekali)
 ```bash
 # Ubuntu 22.04/24.04
