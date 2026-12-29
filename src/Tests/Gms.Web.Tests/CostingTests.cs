@@ -119,7 +119,7 @@ public sealed class CostingPageTests : WebTestBase
     [Fact]
     public void Perubahan_massal_menampilkan_pratinjau_dan_membuat_draft()
     {
-        SignIn(Permissions.Costing.GlobalChange.View, Permissions.Costing.GlobalChange.Create, Permissions.Costing.GlobalChange.Apply);
+        SignIn(Permissions.Costing.View, Permissions.Costing.GlobalChange.View, Permissions.Costing.GlobalChange.Create, Permissions.Costing.GlobalChange.Apply);
         var changes = Services.GetRequiredService<ICostingGlobalChangeApi>();
         var change = Sync(changes.CreateAsync(new SaveGlobalChangeRequest(new GlobalChangeCriteria(10m, Tomorrow, "Kenaikan upah", null, null, [], []))));
         var cut = Render<GlobalChangePage>(p => p.Add(x => x.Kode, change.Code));
@@ -131,6 +131,18 @@ public sealed class CostingPageTests : WebTestBase
         cut.FindAll("button.gms-btn").Single(b => b.TextContent.Trim() == "Terapkan").Click();
         cut.Find(".gms-dialog-footer button.gms-btn-primary").Click();
         cut.WaitForAssertion(() => Assert.Contains("CST-KMJ-001-v2", cut.Markup));
+    }
+
+    [Fact]
+    public void Perubahan_massal_tanpa_izin_melihat_costing_tidak_menawarkan_pratinjau()
+    {
+        SignIn(Permissions.Costing.GlobalChange.View, Permissions.Costing.GlobalChange.Create);
+        var changes = Services.GetRequiredService<ICostingGlobalChangeApi>();
+        var change = Sync(changes.CreateAsync(new SaveGlobalChangeRequest(new GlobalChangeCriteria(10m, Tomorrow, "Kenaikan upah", null, null, [], []))));
+        var cut = Render<GlobalChangePage>(p => p.Add(x => x.Kode, change.Code));
+
+        cut.WaitForAssertion(() => Assert.Contains("memerlukan izin melihat costing", cut.Markup));
+        Assert.DoesNotContain("Buat Pratinjau", cut.Markup);
     }
 
     [Fact]

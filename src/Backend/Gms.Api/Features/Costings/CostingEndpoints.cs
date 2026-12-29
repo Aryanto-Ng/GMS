@@ -86,7 +86,8 @@ public static class CostingEndpoints
                 Guid id, bool? skipped, string? q, int? page, int? pageSize, [FromServices] GlobalChangeQueries queries, CancellationToken ct) =>
             Results.Ok(await queries.PreviewAsync(id,
                 new GlobalChangePreviewQuery { Skipped = skipped ?? false, Q = q, Page = page ?? 1, PageSize = pageSize ?? 25 }, ct)))
-            .RequirePermission(Permissions.Costing.GlobalChange.Create);
+            .RequirePermission(Permissions.Costing.GlobalChange.Create)
+            .RequirePermission(Permissions.Costing.View); // pratinjau menampilkan rate dan tarif
 
         group.MapPost("", async (SaveGlobalChangeRequest request, [FromServices] GlobalChangeHandler h, CancellationToken ct) =>
         {

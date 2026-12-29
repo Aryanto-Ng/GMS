@@ -161,6 +161,7 @@ Perubahan Biaya Massal  [Draft]                              [Batalkan] [✓ Ter
 ```
 - Chip **Dilewati** menampilkan FG beserta alasan (AC-CS-15), badge oranye.
 - **Terapkan** nonaktif sampai pratinjau sesuai kriteria terbaru. Kriteria diubah: `MessageBar` peringatan "Buat ulang pratinjau".
+- Tanpa izin `Costing.View`: tombol **Buat Pratinjau** tidak tampil dan `MessageBar` peringatan menjelaskan alasannya (kriteria tetap dapat disimpan sebagai draft).
 - Konfirmasi (`Dialog` 480px): "34 draft costing akan dibuat. Setiap draft tetap harus diajukan dan disetujui."
 - Setelah Applied: hanya baca, daftar draft hasil dengan status dan tautan (dibuka di tab).
 - Daftar: pencarian, chip Draft/Applied/Cancelled, Ekspor Excel.

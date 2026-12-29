@@ -360,7 +360,7 @@ DTO dan antarmuka: `Gms.Shared/Costings`. Semua aksi ubah membawa `rowVersion`.
 | GET | `/costing-global-changes`, `/counts`, `/{id}`, `/by-code?code=` | `Costing.GlobalChange.View` |
 | GET | `/costing-global-changes/filter-options` | `Costing.GlobalChange.View` |
 | POST / PUT | `/costing-global-changes`, `/{id}` | `Costing.GlobalChange.Create` |
-| GET | `/costing-global-changes/{id}/preview` (`skipped`, `q`, paging) | `Costing.GlobalChange.Create` |
+| GET | `/costing-global-changes/{id}/preview` (`skipped`, `q`, paging) | `Costing.GlobalChange.Create` **dan** `Costing.View` |
 | POST | `/costing-global-changes/{id}/apply` / `/cancel` | `.Apply` / `.Cancel` |
 | GET | `/costing-global-changes/export` | `Costing.GlobalChange.Export` |
 | GET | `/dashboard/costing-pending` / `costing-summary` / `costing-mine` | `Costing.Approve` / `.View` / `.Submit` |

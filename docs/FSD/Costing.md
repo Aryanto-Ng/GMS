@@ -143,7 +143,7 @@ Menaikkan atau menurunkan **Rate per detik** sekian persen untuk banyak FG sekal
 | Costing | View, Create, Edit, Submit, Approve, Reject, Discard, Export |
 | Costing.GlobalChange | View, Create, Apply, Cancel, Export |
 
-Usulan Role: **Staf** = View, Create, Edit, Submit, Discard. **Manajer** = View, Approve, Reject, Export. **Administrator** = semua. `Costing.View` berarti dapat melihat tarif.
+Usulan Role: **Staf** = View, Create, Edit, Submit, Discard. **Manajer** = View, Approve, Reject, Export. **Administrator** = semua. `Costing.View` berarti dapat melihat tarif. Pratinjau Perubahan Biaya Massal menampilkan rate dan tarif, sehingga mewajibkan `Costing.GlobalChange.Create` **dan** `Costing.View` (keputusan user 2026-12-29).
 
 ---
 

@@ -90,8 +90,15 @@ else
         {
             <div class="gms-formactions">
                 <GmsButton Type="@BtnKind.Default" Disabled="@(!Valid || !_dirty || _busy)" OnClick="() => SaveAsync()">Simpan Draft</GmsButton>
-                <GmsButton Type="@BtnKind.Default" Icon="refresh" Loading="_busy" Disabled="@(!Valid)" OnClick="PreviewAsync">Buat Pratinjau</GmsButton>
+                @if (CanPreview)
+                {
+                    <GmsButton Type="@BtnKind.Default" Icon="refresh" Loading="_busy" Disabled="@(!Valid)" OnClick="PreviewAsync">Buat Pratinjau</GmsButton>
+                }
             </div>
+            @if (!CanPreview)
+            {
+                <MessageBar Kind="warning" Closable="false">Pratinjau menampilkan tarif, sehingga memerlukan izin melihat costing.</MessageBar>
+            }
         }
     </section>
 
@@ -211,6 +218,9 @@ else
     private bool IsDraft => _detail is null || _detail.Status == GlobalChangeStatus.Draft;
 
     private bool CanEdit => IsDraft && _user.HasPermission(Permissions.Costing.GlobalChange.Create);
+
+    /// <summary>Pratinjau berisi rate dan tarif: server juga mewajibkan izin melihat costing.</summary>
+    private bool CanPreview => CanEdit && _user.HasPermission(Permissions.Costing.View);
 
     private bool PreviewCurrent => _preview is not null && !_stale;
 

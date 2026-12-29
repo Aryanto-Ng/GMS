@@ -21,6 +21,21 @@ public sealed class CostingAcceptanceTests(ApiFixture fixture)
     private async Task<TestUser> UserAsync(params string[] permissions) =>
         await H.CreateReadyUserAsync((await H.CreateRoleAsync(null, permissions)).Id);
 
+    [Fact]
+    public async Task Pratinjau_perubahan_massal_mewajibkan_izin_melihat_costing()
+    {
+        const string url = "/api/v1/costing-global-changes";
+        var withoutView = await UserAsync(P.Costing.GlobalChange.View, P.Costing.GlobalChange.Create);
+        var withView = await UserAsync(P.Costing.GlobalChange.View, P.Costing.GlobalChange.Create, P.Costing.View);
+        var change = (await H.Api.PostAsync(url,
+            new SaveGlobalChangeRequest(new GlobalChangeCriteria(5m, Today(5), "uji izin", null, null, [], [])), withoutView.Token))
+            .Ok().As<GlobalChangeDetailDto>();
+
+        ProblemAssert.Is(await H.Api.GetAsync($"{url}/{change.Id}/preview", withoutView.Token),
+            HttpStatusCode.Forbidden, ProblemTypes.Forbidden);
+        (await H.Api.GetAsync($"{url}/{change.Id}/preview", withView.Token)).Ok();
+    }
+
     private async Task<CostingDetailDto> Ok(CostingDetailDto current, string action) =>
         (await H.CostingActionAsync(current, action, H.AdminToken)).Ok(action).As<CostingDetailDto>();
 
