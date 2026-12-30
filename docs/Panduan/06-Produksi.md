@@ -64,4 +64,4 @@ Menu: **Produksi → Riwayat Output**
 Void atau koreksi ditolak bila membuat proses sesudahnya, atau serah terima, menjadi lebih besar daripada yang tersedia. Batalkan yang sesudahnya lebih dulu.
 
 ### Input Penyesuaian
-Menu: **Produksi → Input Penyesuaian**. Isi WO, Proses, Pekerja, **Tanggal Asal** (di periode tertutup), **Tanggal Kerja penyesuaian** (periode terbuka), alasan, dan qty (boleh negatif). Upah dihitung dengan tarif WO dan masuk ke periode tanggal kerja penyesuaian. Daftar WO di layar ini hanya memuat WO berstatus Released atau In Progress.
+Menu: **Produksi → Input Penyesuaian**. Isi WO, Proses, Pekerja, **Tanggal Asal** (di periode tertutup), **Tanggal Kerja penyesuaian** (periode terbuka), alasan, dan qty (boleh negatif). Upah dihitung dengan tarif WO dan masuk ke periode tanggal kerja penyesuaian. WO harus berstatus Released atau In Progress. Untuk WO **Completed**, klik **Buka Kembali** dulu. Untuk WO **Closed**, Comfi melakukan **Reopen**, lalu **Buka Kembali**. Setelah selesai, Tandai Selesai dan Close lagi. Hal yang sama berlaku untuk Void dan Koreksi.
