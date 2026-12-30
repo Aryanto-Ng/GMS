@@ -131,7 +131,7 @@
         _user = (await Auth.GetAuthenticationStateAsync()).User;
         await Errors.RunAsync(async () =>
         {
-            _woItems = (await Wos.ListAsync(new WoListQuery { PageSize = 200 })).Items.Select(w => new LookupItem(w.Id, w.Code, w.FgCode)).ToList();
+            _woItems = (await Wos.ListAllAsync()).Select(w => new LookupItem(w.Id, w.Code, w.FgCode)).ToList();
             _workerItems = await Workers.LookupAsync(null);
         });
     }

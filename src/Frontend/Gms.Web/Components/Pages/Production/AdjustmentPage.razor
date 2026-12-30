@@ -58,26 +58,9 @@
         _date = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(IdFormat.Offset).DateTime).ToString("yyyy-MM-dd");
         await Errors.RunAsync(async () =>
         {
-            _woItems = await LoadOpenWosAsync();
+            _woItems = (await Wos.ListAllAsync(WoStatus.Released, WoStatus.InProgress)).Select(w => new LookupItem(w.Id, w.Code, w.FgCode)).ToList();
             _workerItems = await Workers.LookupAsync(null);
         });
-    }
-
-    /// <summary>Seluruh WO Released/In Progress: disaring server per status dan dibaca sampai halaman terakhir (API membatasi 200 baris per halaman).</summary>
-    private async Task<IReadOnlyList<LookupItem>> LoadOpenWosAsync()
-    {
-        var items = new List<LookupItem>();
-        foreach (var status in new[] { WoStatus.Released, WoStatus.InProgress })
-        {
-            for (var page = 1; ; page++)
-            {
-                var result = await Wos.ListAsync(new WoListQuery { Status = status, Page = page, PageSize = 200 });
-                items.AddRange(result.Items.Select(w => new LookupItem(w.Id, w.Code, w.FgCode)));
-                if (result.Items.Count == 0 || page * result.PageSize >= result.TotalCount) { break; }
-            }
-        }
-
-        return items;
     }
 
     private async Task OnWoChangedAsync(Guid? id)

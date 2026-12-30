@@ -101,13 +101,7 @@ else if (_ctx is not null)
         _date = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(IdFormat.Offset).DateTime).ToString("yyyy-MM-dd");
         await Errors.RunAsync(async () =>
         {
-            var list = new List<LookupItem>();
-            foreach (var status in new[] { WoStatus.Released, WoStatus.InProgress })
-            {
-                list.AddRange((await Wos.ListAsync(new WoListQuery { Status = status, PageSize = 200 })).Items.Select(w => new LookupItem(w.Id, w.Code, $"{w.FgCode} · {w.CustomerName}")));
-            }
-
-            _woItems = list;
+            _woItems = (await Wos.ListAllAsync(WoStatus.Released, WoStatus.InProgress)).Select(w => new LookupItem(w.Id, w.Code, $"{w.FgCode} · {w.CustomerName}")).ToList();
             _allWorkers = await Workers.LookupAsync(null);
             RefreshAvailable();
         });
