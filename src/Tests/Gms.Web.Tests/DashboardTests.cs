@@ -132,6 +132,7 @@ public sealed class DashboardPageTests : WebTestBase
         Assert.Equal("/purchase-orders?poCustomerKosong=true", cut.Find("[aria-label='PO Belum Ada No. Customer'] h3 a").GetAttribute("href"));
         Assert.Equal("/purchase-orders?sisaRencana=true", cut.Find("[aria-label='Kebutuhan Belum Terencana'] h3 a").GetAttribute("href"));
         Assert.Equal("/work-orders?terlambat=true", cut.Find("[aria-label='WO Terlambat'] h3 a").GetAttribute("href"));
+        Assert.Equal("/production/history?hariIni=true", cut.Find("[aria-label='Output Hari Ini'] h3 a").GetAttribute("href"));
     }
 
     [Fact]

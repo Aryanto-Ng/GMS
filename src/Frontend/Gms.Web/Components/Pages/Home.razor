@@ -43,7 +43,7 @@
         @switch (area)
         {
             case "Produksi":
-                <DashboardCard T="OutputTodayWidget" Title="Output Hari Ini" Permission="@Permissions.ProductionOutput.View" Loader="Dashboard.GetOutputTodayAsync" Href="/production/history" Icon="chart" Refresh="_refresh" SizeClass="medium">
+                <DashboardCard T="OutputTodayWidget" Title="Output Hari Ini" Permission="@Permissions.ProductionOutput.View" Loader="Dashboard.GetOutputTodayAsync" Href="/production/history?hariIni=true" Icon="chart" Refresh="_refresh" SizeClass="medium">
                     <p class="gms-big">@IdFormat.Qty(context.TotalQty) <small>pcs</small></p>
                     @if (context.TotalQty == 0) { <p class="gms-ok"><GmsIcon Name="check-circle" /> Belum ada output hari ini</p> }
                     @if (context.ByProcess.Count > 0) { <ChartBars AriaLabel="Output hari ini per proses" Rows="@(context.ByProcess.Select(p => new ChartBars.Row(p.ProcessName, p.Qty, "/production/history?hariIni=true")).ToList())" /> }

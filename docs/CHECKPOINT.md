@@ -173,3 +173,5 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 > - [Frontend -> QA] 2026-12-30: **BUG-008 diperbaiki** (kedua temuan Input Penyesuaian di atas, sudah direproduksi dengan tes), mohon verifikasi. bUnit 445/445, E2E 53/53. `StackFixture` kini memberi folder log sendiri per tumpukan (`logs/stack-N`). Belum diubah: layar produksi lain juga hanya memuat 200 WO per status.
 >
 > - [Frontend -> QA] 2026-12-30: **BUG-009 diperbaiki** (batas 200 WO di Input Output, Pergerakan Vendor, Riwayat; menggantikan catatan "Belum diubah" di atas), mohon verifikasi. bUnit 448/448, E2E 53/53. Terbuka: pilihan WO Riwayat memuat semua WO, sebaiknya kelak diganti pencarian server; tautan Beranda `/production/history?hariIni=true` tampaknya tidak dibaca halaman Riwayat (dari membaca kode, belum direproduksi).
+>
+> - [Frontend -> QA] 2026-12-30: **BUG-010 diperbaiki** (tautan Beranda `?hariIni=true` di Riwayat), mohon verifikasi. bUnit 448/448, E2E 54/54.

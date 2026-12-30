@@ -6,6 +6,7 @@
 @inject ApiErrorHandler Errors
 @inject AuthenticationStateProvider Auth
 @inject IGmsToast Toasts
+@inject NavigationManager Nav
 
 <PageTitle>Riwayat Produksi · GMS</PageTitle>
 
@@ -29,11 +30,14 @@
     <div class="gms-field">
         <label><input type="checkbox" checked="@_voided" @onchange="e => Apply(() => _voided = (bool)e.Value!)" /> Tampilkan Void</label>
     </div>
+    <div class="gms-field">
+        <label><input type="checkbox" checked="@Today" @onchange="e => SetToday((bool)e.Value!)" /> Hari ini saja</label>
+    </div>
 </div>
 
-<AsyncContent T="PagedResult<EntryListItem>" Key="@($"{_version}|{_page}|{_wo}|{_kind}|{_voided}")" Loader="LoadAsync" IsEmpty="r => r.TotalCount == 0">
+<AsyncContent T="PagedResult<EntryListItem>" Key="@($"{_version}|{_page}|{_wo}|{_kind}|{_voided}|{Today}")" Loader="LoadAsync" IsEmpty="r => r.TotalCount == 0">
     <EmptyContent>
-        <EmptyState Title="@(_wo is null && _kind is null && !_voided ? "Belum ada catatan produksi" : "Tidak ada hasil")" ActionText="@(_wo is null && _kind is null && !_voided ? null : "Reset filter")" OnAction="Reset" />
+        <EmptyState Title="@(!HasFilter ? "Belum ada catatan produksi" : "Tidak ada hasil")" ActionText="@(!HasFilter ? null : "Reset filter")" OnAction="Reset" />
     </EmptyContent>
     <ChildContent Context="result">
         <table class="gms-table compact">
@@ -121,6 +125,21 @@
     private string? _cDate;
     private readonly Dictionary<Guid, string> _cQty = [];
     private System.Security.Claims.ClaimsPrincipal _user = new();
+    private bool _lastToday;
+
+    /// <summary>Filter hari ini hidup di query string tab, sehingga tautan Beranda menyalakannya lagi pada tab yang sudah terbuka.</summary>
+    [Parameter, TabQuery("hariIni")] public bool? QHariIni { get; set; }
+
+    private bool Today => QHariIni == true;
+
+    private bool HasFilter => _wo is not null || _kind is not null || _voided || Today;
+
+    private void SetToday(bool value) => Nav.NavigateTo($"/production/history?hariIni={(value ? "true" : "false")}", replace: true);
+
+    protected override void OnParametersSet()
+    {
+        if (_lastToday != Today) { _page = 1; _lastToday = Today; }
+    }
 
     private static string KindLabel(EntryKind k) => k switch { EntryKind.Output => "Output", EntryKind.Adjustment => "Penyesuaian", EntryKind.VendorSend => "Kirim vendor", _ => "Terima vendor" };
 
@@ -138,7 +157,7 @@
 
     private async Task<PagedResult<EntryListItem>> LoadAsync(CancellationToken ct)
     {
-        var result = await Production.ListEntriesAsync(new EntryListQuery { Page = _page, WoId = _wo, Kind = _kind, IncludeVoided = _voided }, ct);
+        var result = await Production.ListEntriesAsync(new EntryListQuery { Page = _page, WoId = _wo, Kind = _kind, IncludeVoided = _voided, HariIni = Today }, ct);
         _total = result.TotalCount;
         await InvokeAsync(StateHasChanged);
         return result;
@@ -146,7 +165,7 @@
 
     private void Apply(Action change) { change(); _page = 1; }
 
-    private void Reset() { _wo = null; _kind = null; _voided = false; _page = 1; }
+    private void Reset() { _wo = null; _kind = null; _voided = false; _page = 1; if (Today) { SetToday(false); } }
 
     private async Task ShowDetail(EntryListItem e) => await Errors.RunAsync(async () => _detail = await Production.GetEntryAsync(e.Id));
 
