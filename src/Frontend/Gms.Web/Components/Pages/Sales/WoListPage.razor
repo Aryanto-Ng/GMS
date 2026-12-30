@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = PermissionPolicyProvider.Prefix + Permissions.WorkOrder.View)]
 @inject IWorkOrdersApi Wos
 @inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
 
 <PageTitle>Work Order · GMS</PageTitle>
 
@@ -26,8 +27,8 @@
 </div>
 
 <div class="gms-chips" role="group" aria-label="Filter cepat">
-    <button type="button" class="gms-chipbtn @(_late ? "on" : null)" aria-pressed="@(_late ? "true" : "false")" @onclick="() => { _late = !_late; _page = 1; }">Terlambat</button>
-    <button type="button" class="gms-chipbtn @(_waitClose ? "on" : null)" aria-pressed="@(_waitClose ? "true" : "false")" @onclick="() => { _waitClose = !_waitClose; _page = 1; }">Menunggu Close</button>
+    <button type="button" class="gms-chipbtn @(_late ? "on" : null)" aria-pressed="@(_late ? "true" : "false")" @onclick="() => SetChips(!_late, _waitClose)">Terlambat</button>
+    <button type="button" class="gms-chipbtn @(_waitClose ? "on" : null)" aria-pressed="@(_waitClose ? "true" : "false")" @onclick="() => SetChips(_late, !_waitClose)">Menunggu Close</button>
 </div>
 
 <AsyncContent T="PagedResult<WoListItem>" Key="@($"{_page}|{_q}|{_status}|{_late}|{_waitClose}")" Loader="LoadAsync" IsEmpty="r => r.TotalCount == 0">
@@ -75,8 +76,8 @@
 
     protected override void OnParametersSet()
     {
-        if (QTerlambat == true) { _late = true; }
-        if (QMenungguClose == true) { _waitClose = true; }
+        _late = QTerlambat ?? _late;
+        _waitClose = QMenungguClose ?? _waitClose;
     }
 
     private async Task<PagedResult<WoListItem>> LoadAsync(CancellationToken ct)
@@ -89,5 +90,15 @@
 
     private void Apply(Action change) { change(); _page = 1; }
 
-    private void Reset() { _q = null; _status = null; _late = _waitClose = false; _page = 1; }
+    private void Reset() { _q = null; _status = null; SetChips(false, false); }
+
+    /// <summary>
+    /// Status chip juga ditulis ke query tab. Tanpa itu parameter tetap bernilai lama, sehingga tautan Beranda ke filter yang sama
+    /// tidak dianggap perubahan dan chip yang sudah dimatikan tidak menyala lagi.
+    /// </summary>
+    private void SetChips(bool late, bool waitClose)
+    {
+        (_late, _waitClose, _page) = (late, waitClose, 1);
+        Nav.NavigateTo($"/work-orders?terlambat={(late ? "true" : "false")}&menungguClose={(waitClose ? "true" : "false")}", replace: true);
+    }
 }

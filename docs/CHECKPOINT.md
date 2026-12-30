@@ -175,3 +175,5 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 > - [Frontend -> QA] 2026-12-30: **BUG-009 diperbaiki** (batas 200 WO di Input Output, Pergerakan Vendor, Riwayat; menggantikan catatan "Belum diubah" di atas), mohon verifikasi. bUnit 448/448, E2E 53/53. Terbuka: pilihan WO Riwayat memuat semua WO, sebaiknya kelak diganti pencarian server; tautan Beranda `/production/history?hariIni=true` tampaknya tidak dibaca halaman Riwayat (dari membaca kode, belum direproduksi).
 >
 > - [Frontend -> QA] 2026-12-30: **BUG-010 diperbaiki** (tautan Beranda `?hariIni=true` di Riwayat), mohon verifikasi. bUnit 448/448, E2E 54/54.
+>
+> - [Frontend -> QA] 2026-12-30: **BUG-011 diperbaiki** (chip Daftar WO tidak menyala lagi dari tautan Beranda), mohon verifikasi. bUnit 448/448, E2E 55/55. Belum diperbaiki: `PoListPage` memakai pola yang sama (dari membaca kode).
