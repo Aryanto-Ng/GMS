@@ -126,6 +126,7 @@
         foreach (var (key, on) in new[] { ("terlambat", QTerlambat), ("jatuhTempo7", QJatuhTempo7), ("poCustomerKosong", QPoCustomerKosong), ("sisaRencana", QSisaRencana) })
         {
             if (on == true) { _quick.Add(key); }
+            else if (on == false) { _quick.Remove(key); }
         }
     }
 
@@ -159,10 +160,18 @@
     {
         if (!_quick.Remove(key)) { _quick.Add(key); }
         _page = 1;
+        SyncQuickToUrl();
     }
+
+    /// <summary>
+    /// Status chip juga ditulis ke query tab. Tanpa itu parameter tetap bernilai lama, sehingga tautan Beranda ke filter yang sama
+    /// tidak dianggap perubahan dan chip yang sudah dimatikan tidak menyala lagi.
+    /// </summary>
+    private void SyncQuickToUrl() => Nav.NavigateTo(
+        "/purchase-orders?" + string.Join('&', Quick.Select(q => $"{q.Key}={(_quick.Contains(q.Key) ? "true" : "false")}")), replace: true);
 
     private void Reset()
     {
-        _q = null; _status = null; _customer = null; _quick.Clear(); _page = 1;
+        _q = null; _status = null; _customer = null; _quick.Clear(); _page = 1; SyncQuickToUrl();
     }
 }

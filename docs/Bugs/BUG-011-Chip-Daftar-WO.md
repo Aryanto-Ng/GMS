@@ -1,8 +1,8 @@
-# BUG-011 — Chip filter Daftar WO tidak menyala lagi dari tautan Beranda
+# BUG-011 — Chip filter Daftar WO dan Daftar PO tidak menyala lagi dari tautan Beranda
 
 | Atribut | Nilai |
 |---|---|
-| Modul | Work Order (daftar) |
+| Modul | Work Order dan PO (daftar) |
 | Tingkat | Rendah |
 | Pemilik | Frontend |
 | Ditemukan | SA, 2026-12-30 |
@@ -24,5 +24,6 @@ Chip `Terlambat` dan `Menunggu Close` menulis statusnya ke query tab. Menunggu v
 ## Tes
 `WoListChipE2ETests` (API nyata).
 
-## Belum diperbaiki
-`PoListPage` memakai pola yang sama untuk empat chip (dari membaca kode, belum direproduksi).
+## Daftar PO (Frontend, 2026-12-30)
+Bug yang sama pada empat chip `PoListPage`: direproduksi dan diperbaiki dengan cara yang sama. Menunggu verifikasi QA.
+Tes: `PoListChipE2ETests` (satu kasus per chip).

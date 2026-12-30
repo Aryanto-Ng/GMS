@@ -177,3 +177,5 @@ AccessManagement → MasterData → CustomerPO → WorkOrder → ProductionOutpu
 > - [Frontend -> QA] 2026-12-30: **BUG-010 diperbaiki** (tautan Beranda `?hariIni=true` di Riwayat), mohon verifikasi. bUnit 448/448, E2E 54/54.
 >
 > - [Frontend -> QA] 2026-12-30: **BUG-011 diperbaiki** (chip Daftar WO tidak menyala lagi dari tautan Beranda), mohon verifikasi. bUnit 448/448, E2E 55/55. Belum diperbaiki: `PoListPage` memakai pola yang sama (dari membaca kode).
+>
+> - [Frontend -> QA] 2026-12-30: BUG-011 diperluas ke `PoListPage` (empat chip), menggantikan catatan "Belum diperbaiki" di atas. bUnit 448/448, E2E 59/59.
