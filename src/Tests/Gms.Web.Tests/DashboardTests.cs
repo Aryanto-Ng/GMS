@@ -1,3 +1,4 @@
+using System.Reflection;
 using Bunit;
 using Gms.Shared.Common;
 using Gms.Shared.CustomerPo;
@@ -174,6 +175,53 @@ public sealed class DashboardPageTests : WebTestBase
         cut.WaitForAssertion(() => Assert.DoesNotContain("Memuat", cut.Find("[aria-label='WO Berjalan']").TextContent));
         Assert.Contains("Released", cut.Find("[aria-label='WO Berjalan']").TextContent);
         Assert.Contains("PO", cut.Find("[aria-label='PO Terlambat']").TextContent);
+    }
+
+    [Fact]
+    public void Chip_dan_kartu_berbagi_satu_permintaan_dan_menampilkan_loading_sampai_data_tiba()
+    {
+        SignIn(Permissions.CustomerPO.View, Permissions.WorkOrder.View);
+        var api = DispatchProxy.Create<IDashboardApi, CountingDashboard>();
+        var counting = (CountingDashboard)(object)api;
+        counting.Inner = _rig.Dashboard;
+        Services.AddSingleton(api);
+
+        var cut = Render<Home>();
+
+        cut.WaitForAssertion(() => Assert.Contains("Memuat ringkasan", cut.Find(".gms-hero").TextContent));
+        Assert.NotEmpty(cut.Find("[aria-label='PO Terlambat']").QuerySelectorAll(".gms-skeleton"));
+
+        counting.Gate.SetResult();
+
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Memuat", cut.Markup));
+        string[] shared = [nameof(IDashboardApi.GetPoLateAsync), nameof(IDashboardApi.GetPoNoCustomerNumberAsync), nameof(IDashboardApi.GetWoLateAsync)];
+        Assert.All(shared, name => Assert.Equal(1, counting.Calls[name]));
+
+        cut.Find("button[aria-label='Segarkan Beranda']").Click();
+
+        cut.WaitForAssertion(() => Assert.All(shared, name => Assert.Equal(2, counting.Calls[name])));
+    }
+
+    /// <summary>Meneruskan ke mock setelah gerbang dibuka, sambil menghitung panggilan per metode.</summary>
+    public class CountingDashboard : DispatchProxy
+    {
+        public IDashboardApi Inner { get; set; } = default!;
+        public TaskCompletionSource Gate { get; } = new();
+        public Dictionary<string, int> Calls { get; } = [];
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            Calls[targetMethod!.Name] = Calls.GetValueOrDefault(targetMethod.Name) + 1;
+            return typeof(CountingDashboard).GetMethod(nameof(AfterGateAsync), BindingFlags.NonPublic | BindingFlags.Instance)!
+                .MakeGenericMethod(targetMethod.ReturnType.GetGenericArguments()[0])
+                .Invoke(this, [targetMethod, args]);
+        }
+
+        private async Task<T> AfterGateAsync<T>(MethodInfo method, object?[]? args)
+        {
+            await Gate.Task;
+            return await (Task<T>)method.Invoke(Inner, args)!;
+        }
     }
 
     [Fact]

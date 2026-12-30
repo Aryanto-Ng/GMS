@@ -125,6 +125,7 @@
   <data name="Tabs.Limit" xml:space="preserve"><value>Batas {0} tab tercapai. Tutup satu tab untuk membuka dokumen baru.</value></data>
   <data name="Tabs.CloseMessage" xml:space="preserve"><value>Tutup pesan</value></data>
   <data name="Footer.Text" xml:space="preserve"><value>© {0} {1}. Hak cipta dilindungi.</value></data>
+  <data name="Boot.Loading" xml:space="preserve"><value>Memuat aplikasi…</value></data>
   <data name="Skip.Main" xml:space="preserve"><value>Lewati ke konten utama</value></data>
   <data name="Login.Title" xml:space="preserve"><value>Masuk</value></data>
   <data name="Login.User" xml:space="preserve"><value>Nama pengguna</value></data>

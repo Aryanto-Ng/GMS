@@ -125,6 +125,7 @@
   <data name="Tabs.Limit" xml:space="preserve"><value>The limit of {0} tabs is reached. Close a tab to open a new document.</value></data>
   <data name="Tabs.CloseMessage" xml:space="preserve"><value>Dismiss message</value></data>
   <data name="Footer.Text" xml:space="preserve"><value>© {0} {1}. All rights reserved.</value></data>
+  <data name="Boot.Loading" xml:space="preserve"><value>Loading application…</value></data>
   <data name="Skip.Main" xml:space="preserve"><value>Skip to main content</value></data>
   <data name="Login.Title" xml:space="preserve"><value>Sign in</value></data>
   <data name="Login.User" xml:space="preserve"><value>Username</value></data>

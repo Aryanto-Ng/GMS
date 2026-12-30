@@ -1,3 +1,4 @@
+@inject Microsoft.Extensions.Localization.IStringLocalizer<Gms.Web.Resources.ChromeResource> L
 <!DOCTYPE html>
 <html lang="id">
 
@@ -14,6 +15,14 @@
 </head>
 
 <body>
+    @if (PageRenderMode is not null)
+    {
+        @* Tanpa prerender (BUG-003) halaman kosong sampai sirkuit tersambung; indikator statis ini disembunyikan CSS begitu aplikasi tergambar. *@
+        <div class="gms-boot gms-boot-static" role="status">
+            <div class="gms-progress" aria-hidden="true"></div>
+            @L["Boot.Loading"]
+        </div>
+    }
     <Routes @rendermode="PageRenderMode" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>

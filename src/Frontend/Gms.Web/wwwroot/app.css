@@ -24,6 +24,7 @@ button { font: inherit; color: inherit; }
 .gms-muted { color: var(--fg3); }
 .gms-required { font-weight: 400; font-size: 12px; color: var(--err); margin-inline-start: var(--space-1); }
 .gms-boot { padding: var(--space-6); color: var(--fg3); }
+body:has(.gms-app) .gms-boot-static, body:has(.gms-boot:not(.gms-boot-static)) .gms-boot-static { display: none; }
 .gms-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -3px; }
 .gms-icon.s12 { width: 12px; height: 12px; vertical-align: -1px; }
 .gms-icon.s20 { width: 20px; height: 20px; }
@@ -415,6 +416,7 @@ a.gms-cbar:hover { background: var(--bg3); text-decoration: none; }
 .gms-hero { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
 .gms-hero .when { color: var(--fg3); font-size: 12px; }
 .gms-herochip { height: 28px; padding: 0 10px; border: 1px solid var(--s1); border-radius: 14px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; background: var(--bg1); text-decoration: none; }
+.gms-herochip.loading { color: var(--fg3); }
 .gms-herochip.t-err { color: var(--t-err-fg); border-color: var(--t-err-bd); }
 .gms-herochip.t-warn { color: var(--t-warn-fg); border-color: var(--t-warn-bd); }
 .gms-area { margin: var(--space-5) 0 var(--space-2); font-size: 12px; line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--fg3); }

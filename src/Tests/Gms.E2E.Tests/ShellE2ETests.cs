@@ -34,6 +34,24 @@ public sealed class ShellE2ETests(StackFixture stack)
     }
 
     [Fact]
+    public async Task Indikator_memuat_tampil_sebelum_sirkuit_tersambung_lalu_hilang()
+    {
+        var page = await stack.LoginAsAdminAsync();
+        var boot = page.Locator(".gms-boot-static");
+
+        // Tanpa skrip Blazor sirkuit tidak pernah tersambung: pengguna melihat indikator, bukan layar kosong.
+        await page.RouteAsync("**/_framework/blazor.web*", route => route.AbortAsync());
+        await page.GotoAsync("/");
+        await Expect(boot).ToBeVisibleAsync();
+        await Expect(boot).ToContainTextAsync("Memuat aplikasi");
+
+        await page.UnrouteAsync("**/_framework/blazor.web*");
+        await StackFixture.GotoInteractiveAsync(page, "/");
+        await Expect(page.Locator(".gms-app")).ToBeVisibleAsync();
+        await Expect(boot).ToBeHiddenAsync();
+    }
+
+    [Fact]
     public async Task Pencarian_header_menyaring_menu_menyebut_tag_aksi_membuka_dengan_Enter_dan_menutup_dengan_Esc()
     {
         var page = await stack.LoginAsAdminAsync();

@@ -9,9 +9,13 @@
 <div class="gms-hero">
     <h1>Selamat datang, @_name</h1>
     <span class="when">Diperbarui @_updated</span>
-    @foreach (var chip in _chips)
+    @foreach (var chip in _chips.OfType<Chip>())
     {
         <a class="gms-herochip @chip.Tone" href="@chip.Href"><GmsIcon Name="@chip.Icon" Class="s12" />@chip.Text</a>
+    }
+    @if (_chipsLoading)
+    {
+        <span class="gms-herochip loading" role="status">Memuat ringkasan…</span>
     }
     <span style="margin-left:auto"><GmsButton Type="@BtnKind.Default" Icon="refresh" AriaLabel="Segarkan Beranda" Title="Segarkan" OnClick="RefreshAsync" /></span>
 </div>
@@ -64,13 +68,13 @@
                     @if (context.TotalQty == 0) { <p class="gms-ok"><GmsIcon Name="check-circle" /> Semua output sudah diserahterimakan</p> }
                     <ul>@foreach (var i in context.Items) { <li><a href="/work-orders/@i.WoId">@i.WoCode</a> · @IdFormat.Qty(i.Qty)</li> }</ul>
                 </DashboardCard>
-                <DashboardCard T="WoLateWidget" Title="WO Terlambat" Permission="@Permissions.WorkOrder.View" Loader="Dashboard.GetWoLateAsync" Href="/work-orders?terlambat=true" Refresh="_refresh" SizeClass="small">
+                <DashboardCard T="WoLateWidget" Title="WO Terlambat" Permission="@Permissions.WorkOrder.View" Loader="LoadWoLateAsync" Href="/work-orders?terlambat=true" Refresh="_refresh" SizeClass="small">
                     @if (context.Count == 0) { <p class="gms-ok"><GmsIcon Name="check-circle" /> 0 WO terlambat</p> }
                     else { <p class="gms-big gms-bad"><GmsIcon Name="clock-circle" /> @context.Count WO terlambat</p> }
                 </DashboardCard>
                 break;
             case "Penjualan":
-                <DashboardCard T="PoLateWidget" Title="PO Terlambat" Permission="@Permissions.CustomerPO.View" Loader="Dashboard.GetPoLateAsync" Href="/purchase-orders?terlambat=true" Icon="clock" Refresh="_refresh" SizeClass="medium">
+                <DashboardCard T="PoLateWidget" Title="PO Terlambat" Permission="@Permissions.CustomerPO.View" Loader="LoadPoLateAsync" Href="/purchase-orders?terlambat=true" Icon="clock" Refresh="_refresh" SizeClass="medium">
                     @if (context.PoCount == 0) { <p class="gms-ok"><GmsIcon Name="check-circle" /> 0 PO terlambat</p> }
                     else { <p class="gms-big gms-bad"><GmsIcon Name="clock-circle" /> @context.PoCount PO terlambat · @IdFormat.Qty(context.ShortageQty) pcs</p> }
                     <ul>@foreach (var i in context.Items) { <li><a href="/purchase-orders/@i.PoId">@i.Code</a> @i.CustomerName −@(i.DaysLate)h</li> }</ul>
@@ -78,7 +82,7 @@
                 <DashboardCard T="DueSoonWidget" Title="Jatuh Tempo 7 Hari" Permission="@Permissions.CustomerPO.View" Loader="Dashboard.GetDueSoonAsync" Href="/purchase-orders?jatuhTempo7=true" Refresh="_refresh" SizeClass="small">
                     <p class="gms-big">@context.PoCount PO · @IdFormat.Qty(context.Qty) pcs</p>
                 </DashboardCard>
-                <DashboardCard T="PoNoCustomerNumberWidget" Title="PO Belum Ada No. Customer" Permission="@Permissions.CustomerPO.View" Loader="Dashboard.GetPoNoCustomerNumberAsync" Href="/purchase-orders?poCustomerKosong=true" Refresh="_refresh" SizeClass="small">
+                <DashboardCard T="PoNoCustomerNumberWidget" Title="PO Belum Ada No. Customer" Permission="@Permissions.CustomerPO.View" Loader="LoadPoNoCustomerNumberAsync" Href="/purchase-orders?poCustomerKosong=true" Refresh="_refresh" SizeClass="small">
                     @if (context.PoCount == 0) { <p class="gms-ok"><GmsIcon Name="check-circle" /> Semua PO punya nomor</p> }
                     else { <p class="gms-big gms-warn"><GmsIcon Name="warning" /> @context.PoCount PO</p> }
                 </DashboardCard>
@@ -149,7 +153,34 @@
     private List<string> _areas = [];
     private List<(string Label, string Href)> _quick = [];
     private int _widgetCount, _refresh;
-    private List<(string Text, string Href, string Tone, string Icon)> _chips = [];
+
+    private sealed record Chip(string Text, string Href, string Tone, string Icon);
+
+    // Urutan tetap: PO terlambat, PO tanpa No. Customer, WO terlambat.
+    private readonly Chip?[] _chips = new Chip?[3];
+    private bool _chipsLoading;
+    private int _chipVersion;
+
+    // Chip dan kartu memakai permintaan yang sama agar API tidak mengerjakan widget yang sama dua kali.
+    private Task<PoLateWidget>? _poLate;
+    private Task<PoNoCustomerNumberWidget>? _poNoNumber;
+    private Task<WoLateWidget>? _woLate;
+
+    private static Task<T> Shared<T>(ref Task<T>? slot, Func<CancellationToken, Task<T>> load, CancellationToken ct)
+    {
+        if (slot is null || slot.IsFaulted || slot.IsCanceled)
+        {
+            slot = load(CancellationToken.None); // gagal = permintaan baru ("Coba lagi")
+        }
+
+        return slot.WaitAsync(ct);
+    }
+
+    private Task<PoLateWidget> LoadPoLateAsync(CancellationToken ct) => Shared(ref _poLate, Dashboard.GetPoLateAsync, ct);
+
+    private Task<PoNoCustomerNumberWidget> LoadPoNoCustomerNumberAsync(CancellationToken ct) => Shared(ref _poNoNumber, Dashboard.GetPoNoCustomerNumberAsync, ct);
+
+    private Task<WoLateWidget> LoadWoLateAsync(CancellationToken ct) => Shared(ref _woLate, Dashboard.GetWoLateAsync, ct);
 
     private static CostingDisplayStatus CostingBadge(CostingStatus status) => status switch
     {
@@ -171,6 +202,7 @@
         var scored = AreaMap.Select(a => (a.Area, Score: a.Permissions.Count(user.HasPermission))).Where(a => a.Score > 0).OrderByDescending(a => a.Score).ToList();
         _areas = scored.Select(a => a.Area).ToList();
         _widgetCount = scored.Sum(a => a.Score);
+        _chipsLoading = user.HasPermission(Permissions.CustomerPO.View) || user.HasPermission(Permissions.WorkOrder.View);
         _quick = new (string, string, string)[]
         {
             ("Input Output", "/production/output", Permissions.ProductionOutput.Create), ("Kirim/Terima Vendor", "/production/vendor", Permissions.VendorJob.Create),
@@ -188,41 +220,59 @@
         }
     }
 
-    /// <summary>Chip ringkasan (keterlambatan, dll.) dari widget yang boleh dilihat; kegagalan diabaikan (kartu menampilkan galatnya sendiri).</summary>
+    /// <summary>
+    /// Chip ringkasan (keterlambatan, dll.) dari widget yang boleh dilihat. Dimuat paralel dan tampil satu per satu;
+    /// kegagalan diabaikan (kartu menampilkan galatnya sendiri).
+    /// </summary>
     private async Task LoadChipsAsync()
     {
         var user = (await Auth.GetAuthenticationStateAsync()).User;
-        var chips = new List<(string, string, string, string)>();
+        var version = ++_chipVersion;
+        var loads = new List<Task>();
+        if (user.HasPermission(Permissions.CustomerPO.View))
+        {
+            loads.Add(LoadChipAsync(0, version, async () => await LoadPoLateAsync(CancellationToken.None) is { PoCount: > 0 } late
+                ? new Chip($"{late.PoCount} PO terlambat", "/purchase-orders?terlambat=true", "t-err", "clock") : null));
+            loads.Add(LoadChipAsync(1, version, async () => await LoadPoNoCustomerNumberAsync(CancellationToken.None) is { PoCount: > 0 } none
+                ? new Chip($"{none.PoCount} PO belum ada No. Customer", "/purchase-orders?poCustomerKosong=true", "t-warn", "alert") : null));
+        }
+
+        if (user.HasPermission(Permissions.WorkOrder.View))
+        {
+            loads.Add(LoadChipAsync(2, version, async () => await LoadWoLateAsync(CancellationToken.None) is { Count: > 0 } wo
+                ? new Chip($"{wo.Count} WO terlambat", "/work-orders?terlambat=true", "t-err", "clock") : null));
+        }
+
+        await Task.WhenAll(loads);
+        _chipsLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task LoadChipAsync(int index, int version, Func<Task<Chip?>> load)
+    {
+        Chip? chip = null;
         try
         {
-            if (user.HasPermission(Permissions.CustomerPO.View))
-            {
-                var late = await Dashboard.GetPoLateAsync(CancellationToken.None);
-                if (late.PoCount > 0) { chips.Add(($"{late.PoCount} PO terlambat", "/purchase-orders?terlambat=true", "t-err", "clock")); }
-                var none = await Dashboard.GetPoNoCustomerNumberAsync(CancellationToken.None);
-                if (none.PoCount > 0) { chips.Add(($"{none.PoCount} PO belum ada No. Customer", "/purchase-orders?poCustomerKosong=true", "t-warn", "alert")); }
-            }
-
-            if (user.HasPermission(Permissions.WorkOrder.View))
-            {
-                var wo = await Dashboard.GetWoLateAsync(CancellationToken.None);
-                if (wo.Count > 0) { chips.Add(($"{wo.Count} WO terlambat", "/work-orders?terlambat=true", "t-err", "clock")); }
-            }
+            chip = await load();
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
             // ringkasan bersifat tambahan
         }
 
-        _chips = chips;
-        StateHasChanged();
+        if (version == _chipVersion)
+        {
+            _chips[index] = chip;
+            StateHasChanged();
+        }
     }
 
     private async Task RefreshAsync()
     {
+        (_poLate, _poNoNumber, _woLate) = (null, null, null);
         _refresh++;
         _updated = IdFormat.DateTime(DateTimeOffset.UtcNow);
         _announce = "Beranda diperbarui";
-        await Task.CompletedTask;
+        await LoadChipsAsync();
     }
 }
