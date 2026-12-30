@@ -29,7 +29,7 @@
         <h2>Qty (boleh negatif)</h2>
         @foreach (var l in _lines)
         {
-            <TextField Label="@($"{l.ColorSize.ColorName} · {l.ColorSize.SizeCode}")" InputMode="numeric" MaxLength="8" Value="@_qty[l.PoLineId]" ValueChanged="v => { _qty[l.PoLineId] = v ?? string.Empty; _dirty = true; }" />
+            <TextField Label="@($"{l.ColorSize.ColorName} · {l.ColorSize.SizeCode}")" InputMode="numeric" MaxLength="8" Value="@_qty[l.Id]" ValueChanged="v => { _qty[l.Id] = v ?? string.Empty; _dirty = true; }" />
         }
     }
 
@@ -58,9 +58,26 @@
         _date = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(IdFormat.Offset).DateTime).ToString("yyyy-MM-dd");
         await Errors.RunAsync(async () =>
         {
-            _woItems = (await Wos.ListAsync(new WoListQuery { PageSize = 200 })).Items.Where(w => w.Status is WoStatus.Released or WoStatus.InProgress).Select(w => new LookupItem(w.Id, w.Code, w.FgCode)).ToList();
+            _woItems = await LoadOpenWosAsync();
             _workerItems = await Workers.LookupAsync(null);
         });
+    }
+
+    /// <summary>Seluruh WO Released/In Progress: disaring server per status dan dibaca sampai halaman terakhir (API membatasi 200 baris per halaman).</summary>
+    private async Task<IReadOnlyList<LookupItem>> LoadOpenWosAsync()
+    {
+        var items = new List<LookupItem>();
+        foreach (var status in new[] { WoStatus.Released, WoStatus.InProgress })
+        {
+            for (var page = 1; ; page++)
+            {
+                var result = await Wos.ListAsync(new WoListQuery { Status = status, Page = page, PageSize = 200 });
+                items.AddRange(result.Items.Select(w => new LookupItem(w.Id, w.Code, w.FgCode)));
+                if (result.Items.Count == 0 || page * result.PageSize >= result.TotalCount) { break; }
+            }
+        }
+
+        return items;
     }
 
     private async Task OnWoChangedAsync(Guid? id)
@@ -79,7 +96,7 @@
             foreach (var s in progress.Steps.Where(s => s.ProcessType == ProcessType.Internal)) { var key = Guid.NewGuid(); _seqOf[key] = s.Seq; items.Add(new LookupItem(key, s.ProcessCode, $"{s.Seq} {s.ProcessName}")); }
             _stepItems = items;
             _lines = progress.Columns;
-            foreach (var l in _lines) { _qty[l.PoLineId] = string.Empty; }
+            foreach (var l in _lines) { _qty[l.Id] = string.Empty; }
         });
     }
 

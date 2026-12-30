@@ -15,6 +15,11 @@ public sealed class StackFixture : IAsyncLifetime
     public const string BootstrapPassword = "Awal-12345";
     public const string AdminPassword = "Admin-67890";
 
+    private static int _instances;
+
+    /// <summary>Folder log per tumpukan: dua fixture dapat berjalan bersamaan dan tidak boleh menulis berkas yang sama.</summary>
+    private readonly string _logDir = Path.Combine(AppContext.BaseDirectory, "logs", "stack-" + Interlocked.Increment(ref _instances));
+
     private PostgreSqlContainer _db = null!;
     private readonly List<Process> _processes = [];
     private IPlaywright _playwright = null!;
@@ -25,7 +30,7 @@ public sealed class StackFixture : IAsyncLifetime
     public string WebUrl { get; private set; } = string.Empty;
 
     /// <summary>Log proses Web (permintaan HttpClient ke API tercatat di sini).</summary>
-    public string WebLogPath => Path.Combine(AppContext.BaseDirectory, "logs", "web.log");
+    public string WebLogPath => Path.Combine(_logDir, "web.log");
 
     /// <summary>Klien API untuk menyiapkan data (bukan lewat UI) dan memverifikasi hasil.</summary>
     public ApiSeeder Seed { get; private set; } = null!;
@@ -40,7 +45,7 @@ public sealed class StackFixture : IAsyncLifetime
         ApiUrl = $"http://127.0.0.1:{apiPort}";
         WebUrl = $"http://127.0.0.1:{webPort}";
 
-        var logs = Path.Combine(AppContext.BaseDirectory, "logs");
+        var logs = _logDir;
         Directory.CreateDirectory(logs);
 
         StartProcess("api", Path.Combine(FindOutput("Backend", "Gms.Api"), "Gms.Api.dll"), logs, new Dictionary<string, string>
@@ -112,7 +117,7 @@ public sealed class StackFixture : IAsyncLifetime
     public async Task<string> StartRateLimitedWebAsync(int loginPerMinute)
     {
         var url = $"http://127.0.0.1:{FreePort()}";
-        var logs = Path.Combine(AppContext.BaseDirectory, "logs");
+        var logs = _logDir;
         StartProcess("web-ratelimit", Path.Combine(FindOutput("Frontend", "Gms.Web"), "Gms.Web.dll"), logs, new Dictionary<string, string>
         {
             ["ASPNETCORE_URLS"] = url,
